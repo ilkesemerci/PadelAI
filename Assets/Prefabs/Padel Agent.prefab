@@ -208,7 +208,7 @@ MonoBehaviour:
   hasUpgradedFromAgentParameters: 1
   MaxStep: 50000
   team: 0
-  _walkSpeed: 1
-  _runSpeed: 2
-  _lateralWalkSpeed: 0.5
-  _lateralRunSpeed: 1
+  _walkSpeed: 8
+  _runSpeed: 14
+  _lateralWalkSpeed: 4
+  _lateralRunSpeed: 6
