@@ -54,6 +54,7 @@
     <Compile Include="Assets\Scripts\Ball Movement.cs" />
     <Compile Include="Assets\Scripts\PadelPlayer.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\Readme.cs" />
+    <Compile Include="Assets\Scripts\PadelEnvironmentManager.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine">

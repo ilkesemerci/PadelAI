@@ -7,6 +7,7 @@ using Unity.VisualScripting;
 using Unity.MLAgents.Policies;
 using Unity.IO.LowLevel.Unsafe;
 using UnityEngine.InputSystem;
+using System.Linq;
 
 // Configure the Teams
 public enum Team
@@ -17,11 +18,12 @@ public enum Team
 
 public class PadelPlayer : Agent
 {
-    //[SerializeField] private List<Agent> AgentList = new List<Agent>();
-    //private SimpleMultiAgentGroup _agentGroup;
+    private List<PadelPlayer> AgentList = new List<PadelPlayer>();
 
     public Team team;
 
+    [Header("References")]
+    [SerializeField] private BallMovement _ball;
 
     [Header("Movement Settings")]
     [SerializeField] private float _walkSpeed = 10f;
@@ -29,29 +31,41 @@ public class PadelPlayer : Agent
     [SerializeField] private float _lateralWalkSpeed = 5f;
     [SerializeField] private float _lateralRunSpeed = 10f;
 
+    private Vector3 _agentOnePosition = new Vector3(2.5f,2.9f,6f);
+    private Vector3 _agentTwoPosition = new Vector3(-2.5f,2.9f,6f);
+    private Vector3 _agentThreePosition = new Vector3(2.5f,2.9f,-6f);
+    private Vector3 _agentFourPosition = new Vector3(-2.5f,2.9f,-6f);
+
     private Rigidbody _rb;
     private Vector3 _initialPos;
     private Vector3 _previousPos;
 
     private BehaviorParameters _behaviorParameters;
 
+    private void Start()
+    {
+        PadelPlayer[] agentsInScene = Object.FindObjectsByType<PadelPlayer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        AgentList = new List<PadelPlayer>(agentsInScene);
+        Debug.Log($"Found {AgentList.Count} agents in the scene.");
+    }
     public override void Initialize()
     {
-         // created new group
-        //_agentGroup = new SimpleMultiAgentGroup();
-
         _behaviorParameters = GetComponent<BehaviorParameters>();
 
-        // Check the agent's team, and assign its values ( team positions will be added )
-        if(_behaviorParameters.TeamId == (int)Team.Home)
+        // Check the agent's team, and assign its values
+        // We use sibling index to determine if this is player 1 or 2 for the team
+        bool isFirstPlayer = transform.GetSiblingIndex() % 2 == 0;
+
+        if (_behaviorParameters.TeamId == (int)Team.Home)
         {
             team = Team.Home;
-            _initialPos = new Vector3(2.5f,2.9f,6f); // will be converted to a variable instead of hard coding
+            _initialPos = isFirstPlayer ? _agentOnePosition : _agentTwoPosition;
         }
         else
         {
             team = Team.Away;
-            _initialPos = new Vector3(2.5f,2.9f,-6f);
+            _initialPos = isFirstPlayer ? _agentThreePosition : _agentFourPosition;
         }
 
         _previousPos = _initialPos;
@@ -102,37 +116,33 @@ public class PadelPlayer : Agent
         }
 
         transform.Rotate(rotateDir, Time.deltaTime * 100f);
-        if(_rb != null) _rb.AddForce(dirToGo , ForceMode.VelocityChange);
+        if(_rb != null) _rb.AddForce(dirToGo / 8, ForceMode.VelocityChange);
     }
 
     public override void OnEpisodeBegin()
     {
-        // assign agents to the group
-        //foreach(var agent in AgentList)
-        //{
-        //    _agentGroup.RegisterAgent(agent);
-        //}
-
         if(_rb != null) _rb.linearVelocity = Vector3.zero;
         transform.localPosition = _initialPos;
 
-        if(_rb == null) Debug.Log("RB IS NULLLLL");
         Debug.Log("Episode Began!");
-
     }
 
     public override void CollectObservations(VectorSensor sensor)
     {
-        Debug.Log("I've tried to make observations");
+        // observes the agent's velocity (3 floats) --> (x,y,z)
+        sensor.AddObservation(_rb.linearVelocity);
 
-        sensor.AddObservation(transform.rotation.eulerAngles);
+        // observes the agent's local position (3 floats) --> (x,y,z)
+        sensor.AddObservation(transform.localPosition);
+
+        // observes the ball's local position (3 floats) --> (x,y,z)
+        sensor.AddObservation(_ball.transform.localPosition);
     }
 
     public override void OnActionReceived(ActionBuffers actions)
     {
         // Individual rewards
         //AddReward(1f);
-
 
         // Let's say we got the point, reward the group
         //_agentGroup.AddGroupReward(1f);
@@ -146,19 +156,15 @@ public class PadelPlayer : Agent
         // If time runs out, or we need to interrupt the episode
         //_agentGroup.GroupEpisodeInterrupted();
 
-        float zInput = Mathf.Clamp(actions.ContinuousActions[0], -1f , 1f ); 
-        float xInput = Mathf.Clamp(actions.ContinuousActions[1], -1f , 1f ); 
-        Vector3 move = new Vector3(xInput,0f,zInput);
-
-        float rotInput = Mathf.Clamp(actions.ContinuousActions[2], -1f, 1f);
-        transform.Rotate(transform.up * rotInput, Time.deltaTime * 100f);
-
-
-        _rb.AddForce( move * _walkSpeed / 10, ForceMode.VelocityChange );  
+        MoveAgent(actions);
         
         if(Vector3.Distance(_previousPos, transform.position) < 1)
         {
             AddReward(-0.1f);
+        }
+        else
+        {
+            AddReward(0.07f);
         }
 
         if( transform.localPosition.y < -0.5f)
@@ -168,8 +174,6 @@ public class PadelPlayer : Agent
         }
 
         _previousPos = transform.position;
-
-        Debug.Log("Actions Received");
 
     }
 
