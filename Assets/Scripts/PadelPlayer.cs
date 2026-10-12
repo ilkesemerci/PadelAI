@@ -24,6 +24,8 @@ public class PadelPlayer : Agent
 
     [Header("References")]
     [SerializeField] private BallMovement _ball;
+    [SerializeField] private CapsuleCollider _collider;
+    [SerializeField] private Transform _net;
 
     [Header("Movement Settings")]
     [SerializeField] private float _walkSpeed = 10f;
@@ -157,21 +159,27 @@ public class PadelPlayer : Agent
         //_agentGroup.GroupEpisodeInterrupted();
 
         MoveAgent(actions);
-        
-        if(Vector3.Distance(_previousPos, transform.position) < 1)
-        {
-            AddReward(-0.1f);
-        }
-        else
-        {
-            AddReward(0.07f);
-        }
 
         if( transform.localPosition.y < -0.5f)
         {
             AddReward(-1f);
             EndEpisode();
         }
+
+        // Checking net position
+        float distToNet = Mathf.Abs(transform.localPosition.z - _net.localPosition.z);
+        if(distToNet < 2.2f || distToNet > 3f)
+        {
+            AddReward(-0.1f);
+        }
+        else
+        {
+            AddReward(0.3f);
+        }
+
+        if(Mathf.Abs(transform.localPosition.x - _initialPos.x) > 2) AddReward(-0.2f);
+
+        
 
         _previousPos = transform.position;
 
@@ -200,4 +208,14 @@ public class PadelPlayer : Agent
         continuousActions[2] = rot;
     }
 
+    private void OnCollisionEnter(Collision other) 
+    {
+        var obj = other.gameObject.tag;
+        if(obj == "Glass" || obj == "Net" || obj == "Cage")
+        {
+            Debug.Log($"Collided with {obj}, punishing.");
+            AddReward(-1f);
+            EndEpisode();
+        }
+    }
 }

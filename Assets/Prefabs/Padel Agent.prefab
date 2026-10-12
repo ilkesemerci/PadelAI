@@ -169,7 +169,7 @@ MonoBehaviour:
     hasUpgradedBrainParametersWithActionSpec: 1
   m_Model: {fileID: 0}
   m_InferenceDevice: 0
-  m_BehaviorType: 1
+  m_BehaviorType: 0
   m_BehaviorName: Agent001
   TeamId: 0
   m_UseChildSensors: 1
@@ -209,6 +209,7 @@ MonoBehaviour:
   MaxStep: 50000
   team: 0
   _ball: {fileID: 0}
+  _collider: {fileID: 4140435591283790168}
   _walkSpeed: 8
   _runSpeed: 14
   _lateralWalkSpeed: 4

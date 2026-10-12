@@ -176,6 +176,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 191af2409a74f6a4993ca28ea67d8208, type: 3}
+--- !u!4 &13871506 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6146562590708873423, guid: 191af2409a74f6a4993ca28ea67d8208, type: 3}
+  m_PrefabInstance: {fileID: 13871505}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -582,6 +587,10 @@ PrefabInstance:
       value: 9
       objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
+      propertyPath: _net
+      value: 
+      objectReference: {fileID: 13871506}
+    - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _ball
       value: 
       objectReference: {fileID: 1925875334}
@@ -646,6 +655,10 @@ PrefabInstance:
       propertyPath: m_BrainParameters.VectorObservationSize
       value: 9
       objectReference: {fileID: 0}
+    - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
+      propertyPath: _net
+      value: 
+      objectReference: {fileID: 13871506}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _ball
       value: 
@@ -717,6 +730,10 @@ PrefabInstance:
       value: 9
       objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
+      propertyPath: _net
+      value: 
+      objectReference: {fileID: 13871506}
+    - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _ball
       value: 
       objectReference: {fileID: 1925875334}
@@ -785,6 +802,10 @@ PrefabInstance:
       propertyPath: m_BrainParameters.VectorObservationSize
       value: 9
       objectReference: {fileID: 0}
+    - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
+      propertyPath: _net
+      value: 
+      objectReference: {fileID: 13871506}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _ball
       value: 
