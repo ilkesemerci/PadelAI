@@ -2,59 +2,59 @@
     "Agent001": {
         "checkpoints": [
             {
-                "steps": 3476,
-                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-3476.onnx",
-                "reward": -46.55744789509063,
-                "creation_time": 1791799514.5806613,
+                "steps": 19994,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-19994.onnx",
+                "reward": -14.705882267040366,
+                "creation_time": 1791837560.5653768,
                 "auxillary_file_paths": [
-                    "results\\padel_ppo_02\\Agent001\\Agent001-3476.pt"
+                    "results\\padel_ppo_02\\Agent001\\Agent001-19994.pt"
                 ]
             },
             {
-                "steps": 3956,
-                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-3956.onnx",
-                "reward": -46.53207641952443,
-                "creation_time": 1791799524.3768013,
+                "steps": 29995,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-29995.onnx",
+                "reward": -16.519565426785014,
+                "creation_time": 1791837716.059932,
                 "auxillary_file_paths": [
-                    "results\\padel_ppo_02\\Agent001\\Agent001-3956.pt"
+                    "results\\padel_ppo_02\\Agent001\\Agent001-29995.pt"
                 ]
             },
             {
-                "steps": 4449,
-                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-4449.onnx",
-                "reward": -46.76896654120807,
-                "creation_time": 1791799534.5829206,
+                "steps": 39993,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-39993.onnx",
+                "reward": -22.400000200821804,
+                "creation_time": 1791837920.5482085,
                 "auxillary_file_paths": [
-                    "results\\padel_ppo_02\\Agent001\\Agent001-4449.pt"
+                    "results\\padel_ppo_02\\Agent001\\Agent001-39993.pt"
                 ]
             },
             {
-                "steps": 4950,
-                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-4950.onnx",
-                "reward": -48.25384713778129,
-                "creation_time": 1791799542.9954028,
+                "steps": 49984,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-49984.onnx",
+                "reward": -27.453333441416422,
+                "creation_time": 1791838249.8827221,
                 "auxillary_file_paths": [
-                    "results\\padel_ppo_02\\Agent001\\Agent001-4950.pt"
+                    "results\\padel_ppo_02\\Agent001\\Agent001-49984.pt"
                 ]
             },
             {
-                "steps": 5006,
-                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-5006.onnx",
-                "reward": -48.23939489686128,
-                "creation_time": 1791799543.0666566,
+                "steps": 50026,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-50026.onnx",
+                "reward": -28.843749910593033,
+                "creation_time": 1791838249.9488192,
                 "auxillary_file_paths": [
-                    "results\\padel_ppo_02\\Agent001\\Agent001-5006.pt"
+                    "results\\padel_ppo_02\\Agent001\\Agent001-50026.pt"
                 ]
             }
         ],
-        "elo": 1169.8915947097146,
+        "elo": 854.0957084655421,
         "final_checkpoint": {
-            "steps": 5006,
+            "steps": 50026,
             "file_path": "results\\padel_ppo_02\\Agent001.onnx",
-            "reward": -48.23939489686128,
-            "creation_time": 1791799543.0666566,
+            "reward": -28.843749910593033,
+            "creation_time": 1791838249.9488192,
             "auxillary_file_paths": [
-                "results\\padel_ppo_02\\Agent001\\Agent001-5006.pt"
+                "results\\padel_ppo_02\\Agent001\\Agent001-50026.pt"
             ]
         }
     },
