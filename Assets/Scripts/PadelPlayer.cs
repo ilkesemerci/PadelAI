@@ -9,6 +9,7 @@ using Unity.IO.LowLevel.Unsafe;
 using UnityEngine.InputSystem;
 using System.Linq;
 using UnityEngine.Scripting;
+using UnityEngine.UI;
 
 // Configure the Teams
 public enum Team
@@ -28,6 +29,9 @@ public class PadelPlayer : Agent
     [SerializeField] private CapsuleCollider _collider;
     [SerializeField] private Transform _net;
     [SerializeField] private Transform _targetCursor; // NEW: Drag a visual cursor/decal here to see where the agent aims
+
+    [Header("UI References")]
+    [SerializeField] private Image _shotMeterImage;
 
     [Header("Movement Settings")]
     [SerializeField] private float _walkSpeed = 10f;
@@ -188,6 +192,11 @@ public class PadelPlayer : Agent
             _isCharging = true;
             _currentCharge += Time.fixedDeltaTime; 
             _currentCharge = Mathf.Clamp(_currentCharge, 0f, _maxCharge);
+
+            if(_shotMeterImage != null)
+            {
+                _shotMeterImage.fillAmount = _currentCharge / _maxCharge;
+            }
         }
         // Release
         else if(_isCharging && chargeState == 0)
@@ -200,6 +209,11 @@ public class PadelPlayer : Agent
                 ExecuteShot(shotType, _currentCharge);
             }
             _currentCharge = 0f;
+
+            if(_shotMeterImage != null)
+            {
+                _shotMeterImage.fillAmount = 0f;
+            }
         }
 
         // Decrease the movement speed while charging
