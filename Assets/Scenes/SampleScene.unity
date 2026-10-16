@@ -688,7 +688,7 @@ PrefabInstance:
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _ball
       value: 
-      objectReference: {fileID: 1925875334}
+      objectReference: {fileID: 5150453720591830857}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _walkSpeed
       value: 3
@@ -951,7 +951,7 @@ PrefabInstance:
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _ball
       value: 
-      objectReference: {fileID: 1925875334}
+      objectReference: {fileID: 5150453720591830857}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _runSpeed
       value: 16
@@ -1049,7 +1049,7 @@ PrefabInstance:
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _ball
       value: 
-      objectReference: {fileID: 1925875334}
+      objectReference: {fileID: 5150453720591830857}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _targetCursor
       value: 
@@ -1130,7 +1130,7 @@ PrefabInstance:
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _ball
       value: 
-      objectReference: {fileID: 1925875334}
+      objectReference: {fileID: 5150453720591830857}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _walkSpeed
       value: 3
@@ -1243,17 +1243,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 863905531358078712, guid: bed97aeb3ca2a944e8560799306fba76, type: 3}
   m_PrefabInstance: {fileID: 5150453720591830856}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1925875334 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 2147792950283861153, guid: bed97aeb3ca2a944e8560799306fba76, type: 3}
-  m_PrefabInstance: {fileID: 5150453720591830856}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a8aae8729c09ca845b59cf2ef86582ef, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BallMovement
 --- !u!1 &2031280138
 GameObject:
   m_ObjectHideFlags: 0
@@ -1443,6 +1432,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: bed97aeb3ca2a944e8560799306fba76, type: 3}
+--- !u!114 &5150453720591830857 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: -3014503101902001141, guid: bed97aeb3ca2a944e8560799306fba76, type: 3}
+  m_PrefabInstance: {fileID: 5150453720591830856}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b77a9246de82a84fae6037bc57caa80, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BallPhysics
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

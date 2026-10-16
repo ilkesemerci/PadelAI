@@ -24,7 +24,7 @@ public class PadelPlayer : Agent
     public Team team;
 
     [Header("References")]
-    [SerializeField] private BallMovement _ball;
+    [SerializeField] private BallPhysics _ball;
     [SerializeField] private CapsuleCollider _collider;
     [SerializeField] private Transform _net;
     [SerializeField] private Transform _targetCursor; // NEW: Drag a visual cursor/decal here to see where the agent aims
@@ -285,7 +285,7 @@ public class PadelPlayer : Agent
         }
 
         // Apply the scatter radius to the current cursor position
-        if (_targetCursor != null)
+        if (_targetCursor != null && _ball != null)
         {
             Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * inaccuracyRadius;
             Vector3 finalTargetPosition = new Vector3(
@@ -294,6 +294,22 @@ public class PadelPlayer : Agent
                 _targetCursor.position.z + randomOffset.y
             );
             Debug.Log($"Shot aimed at {finalTargetPosition} with power {powerMultiplier}");
+
+            // determine arc height based on the shot type
+            float arcHeight = 1.5f; // Shot Type = Normal
+
+            if(shotType == 1) arcHeight = 4.5f; // Shot Type = Lob
+
+            if(shotType == 2) arcHeight = 0.9f; // Shot Type = Power
+
+            // Calculate perfect velocity needed to hit the target
+            Vector3 idealVelocity = _ball.VelocityToLandAt(_ball.Position,
+                                                         finalTargetPosition.x,
+                                                         finalTargetPosition.z, arcHeight);
+
+            // If they greened it (1.0), it lands perfectly. If overcharged (1.6), it flies out.
+            Vector3 finalVelocity = idealVelocity * powerMultiplier;
+            _ball.Launch(finalVelocity);
         }
 
         // TODO: Pass the powerMultiplier and inaccuracyRadius to the BallPhysics script!

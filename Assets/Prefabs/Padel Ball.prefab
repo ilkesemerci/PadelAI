@@ -12,8 +12,8 @@ GameObject:
   - component: {fileID: 3047577917646221797}
   - component: {fileID: 4941523581422067656}
   - component: {fileID: 7207767282868259035}
-  - component: {fileID: 2147792950283861153}
   - component: {fileID: 1203136454435033806}
+  - component: {fileID: -3014503101902001141}
   m_Layer: 0
   m_Name: Padel Ball
   m_TagString: Untagged
@@ -114,23 +114,6 @@ SphereCollider:
   serializedVersion: 3
   m_Radius: 0.5
   m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &2147792950283861153
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 164533430860777660}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a8aae8729c09ca845b59cf2ef86582ef, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BallMovement
-  _ballSpeed: 0.01
-  _ballHeightOffset: 4
-  _maxBallDistance: 9
-  _goingHomeSide: 1
-  inclining: 1
 --- !u!54 &1203136454435033806
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -158,3 +141,27 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 112
   m_CollisionDetection: 0
+--- !u!114 &-3014503101902001141
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 164533430860777660}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b77a9246de82a84fae6037bc57caa80, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BallPhysics
+  _floorY: 1.85
+  _halfWidth: 5.2
+  _halfLength: 9.87
+  _wallTopY: 4.9
+  _netTopY: 2.75
+  _radius: 0.1
+  _gravity: -9.81
+  _floorRestitution: 0.76
+  _floorFriction: 0.85
+  _wallRestitution: 0.5
+  _netRestitution: 0.1
+  _minBounceSpeed: 0.5
