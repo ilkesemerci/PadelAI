@@ -1,0 +1,66 @@
+{
+    "Agent001": {
+        "checkpoints": [
+            {
+                "steps": 19994,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-19994.onnx",
+                "reward": -14.705882267040366,
+                "creation_time": 1791837560.5653768,
+                "auxillary_file_paths": [
+                    "results\\padel_ppo_02\\Agent001\\Agent001-19994.pt"
+                ]
+            },
+            {
+                "steps": 29995,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-29995.onnx",
+                "reward": -16.519565426785014,
+                "creation_time": 1791837716.059932,
+                "auxillary_file_paths": [
+                    "results\\padel_ppo_02\\Agent001\\Agent001-29995.pt"
+                ]
+            },
+            {
+                "steps": 39993,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-39993.onnx",
+                "reward": -22.400000200821804,
+                "creation_time": 1791837920.5482085,
+                "auxillary_file_paths": [
+                    "results\\padel_ppo_02\\Agent001\\Agent001-39993.pt"
+                ]
+            },
+            {
+                "steps": 49984,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-49984.onnx",
+                "reward": -27.453333441416422,
+                "creation_time": 1791838249.8827221,
+                "auxillary_file_paths": [
+                    "results\\padel_ppo_02\\Agent001\\Agent001-49984.pt"
+                ]
+            },
+            {
+                "steps": 50026,
+                "file_path": "results\\padel_ppo_02\\Agent001\\Agent001-50026.onnx",
+                "reward": -28.843749910593033,
+                "creation_time": 1791838249.9488192,
+                "auxillary_file_paths": [
+                    "results\\padel_ppo_02\\Agent001\\Agent001-50026.pt"
+                ]
+            }
+        ],
+        "elo": 854.0957084655421,
+        "final_checkpoint": {
+            "steps": 50026,
+            "file_path": "results\\padel_ppo_02\\Agent001.onnx",
+            "reward": -28.843749910593033,
+            "creation_time": 1791838249.9488192,
+            "auxillary_file_paths": [
+                "results\\padel_ppo_02\\Agent001\\Agent001-50026.pt"
+            ]
+        }
+    },
+    "metadata": {
+        "stats_format_version": "0.3.0",
+        "mlagents_version": "1.1.0",
+        "torch_version": "2.2.1+cpu"
+    }
+}

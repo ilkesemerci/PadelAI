@@ -8,6 +8,7 @@ using Unity.MLAgents.Policies;
 using Unity.IO.LowLevel.Unsafe;
 using UnityEngine.InputSystem;
 using System.Linq;
+using UnityEngine.Scripting;
 
 // Configure the Teams
 public enum Team
@@ -24,6 +25,9 @@ public class PadelPlayer : Agent
 
     [Header("References")]
     [SerializeField] private BallMovement _ball;
+    [SerializeField] private CapsuleCollider _collider;
+    [SerializeField] private Transform _net;
+    [SerializeField] private Transform _targetCursor; // NEW: Drag a visual cursor/decal here to see where the agent aims
 
     [Header("Movement Settings")]
     [SerializeField] private float _walkSpeed = 10f;
@@ -31,12 +35,18 @@ public class PadelPlayer : Agent
     [SerializeField] private float _lateralWalkSpeed = 5f;
     [SerializeField] private float _lateralRunSpeed = 10f;
 
+    [Header("Charge Settings")]
+    private float _currentCharge = 0f;
+    private float _maxCharge = 1f;
+    private bool _isCharging = false;
+
     private Vector3 _agentOnePosition = new Vector3(2.5f,2.9f,6f);
     private Vector3 _agentTwoPosition = new Vector3(-2.5f,2.9f,6f);
     private Vector3 _agentThreePosition = new Vector3(2.5f,2.9f,-6f);
     private Vector3 _agentFourPosition = new Vector3(-2.5f,2.9f,-6f);
 
     private Rigidbody _rb;
+    private Rigidbody _ballRb;
     private Vector3 _initialPos;
     private Vector3 _previousPos;
 
@@ -61,6 +71,7 @@ public class PadelPlayer : Agent
         {
             team = Team.Home;
             _initialPos = isFirstPlayer ? _agentOnePosition : _agentTwoPosition;
+            transform.localRotation = Quaternion.Euler(0f,180f,0f);
         }
         else
         {
@@ -71,66 +82,66 @@ public class PadelPlayer : Agent
         _previousPos = _initialPos;
 
         _rb = GetComponent<Rigidbody>();
+        _ballRb = _ball.GetComponent<Rigidbody>();
         // Configure the rb settings after
+
 
     }
 
-    public void MoveAgent(ActionBuffers act)
+    // UPDATED: Now uses pure Discrete Actions mapped from Branch 0 and 1
+    public void MoveAgent(int actionX, int actionZ, float activeSpeed)
     {
         var dirToGo = Vector3.zero;
-        var rotateDir = Vector3.zero;
 
-        // Taking inputs from buffers
-        var forwardAxis = Mathf.Clamp(act.ContinuousActions[0],-1f,1f);
-        var rightAxis = Mathf.Clamp(act.ContinuousActions[1],-1f,1f);
-        var rotateAxis = Mathf.Clamp(act.ContinuousActions[2],-1f,1f);
-
-        switch (forwardAxis)
+        // X Movement 
+        if (actionX == 1)
         {
-            case >0:
-                dirToGo = transform.forward * _walkSpeed;
-                break;
-            case <0:
-                dirToGo = transform.forward * -_walkSpeed;
-                break;
+            dirToGo += -transform.right;
+            activeSpeed /= 2; // slow the speed if going sideways
+        } 
+        else if (actionX == 2)
+        {
+            dirToGo += transform.right;
+            activeSpeed /= 2;
+        } 
+        else
+        {
+            _rb.linearVelocity = Vector3.zero;
         }
 
-        switch (rightAxis)
+        // Z Movement 
+        if (actionZ == 1) dirToGo += transform.forward;
+        else if (actionZ == 2)
         {
-            case >0:
-                dirToGo = transform.right * _lateralWalkSpeed;
-                break;
-            case <0:
-                dirToGo = transform.right * -_lateralWalkSpeed;
-                break;
+            dirToGo += -transform.forward;
+            activeSpeed = activeSpeed * 3/5; // slower than going forward
+        } 
+        else
+        {
+            _rb.linearVelocity = Vector3.zero;
         }
 
-        switch (rotateAxis)
-        {
-            case >0:
-                rotateDir = transform.up * -1f;
-                break;
-            case <0:
-                rotateDir = transform.up * 1f;
-                break;
-        }
+        // Slow the speed if going diagonal
+        if(actionZ != 0 && actionX != 0) activeSpeed /= 4;
 
-        transform.Rotate(rotateDir, Time.deltaTime * 100f);
-        if(_rb != null) _rb.AddForce(dirToGo / 8, ForceMode.VelocityChange);
+        if(_rb != null) _rb.AddForce(dirToGo.normalized * activeSpeed, ForceMode.VelocityChange);
     }
 
     public override void OnEpisodeBegin()
     {
         if(_rb != null) _rb.linearVelocity = Vector3.zero;
         transform.localPosition = _initialPos;
-
-        Debug.Log("Episode Began!");
+        _currentCharge = 0f;
+        _isCharging = false;
     }
 
     public override void CollectObservations(VectorSensor sensor)
     {
         // observes the agent's velocity (3 floats) --> (x,y,z)
         sensor.AddObservation(_rb.linearVelocity);
+
+        // observe the ball's velocity (3 floats) --> (x,y,z)
+        sensor.AddObservation(_ballRb.linearVelocity);
 
         // observes the agent's local position (3 floats) --> (x,y,z)
         sensor.AddObservation(transform.localPosition);
@@ -139,6 +150,13 @@ public class PadelPlayer : Agent
         sensor.AddObservation(_ball.transform.localPosition);
     }
 
+    /// <summary>
+    /// Working on full dicrete actions logic
+    /// </summary>
+    /// <param name="actions"> [0] --> X movement (0 = Idle, 1 = Left, 2 = Right),
+    ///                        [1] --> Z movement(0 = Idle, 1 = Forward, 2 = Backward),
+    ///                        [2] --> Shot type (0 = Normal, 1 = Lob, 2 = Power), 
+    ///                        [3] --> Charge state (0 = Release/Idle, 1 = Hold/Charge) </param>
     public override void OnActionReceived(ActionBuffers actions)
     {
         // Individual rewards
@@ -156,16 +174,38 @@ public class PadelPlayer : Agent
         // If time runs out, or we need to interrupt the episode
         //_agentGroup.GroupEpisodeInterrupted();
 
-        MoveAgent(actions);
+        int shotType = actions.DiscreteActions[2];
+        int chargeState = actions.DiscreteActions[3];
+
+        // NEW: Aiming Logic using Continuous Actions
+        float aimX = Mathf.Clamp(actions.ContinuousActions[0], -1f, 1f);
+        float aimZ = Mathf.Clamp(actions.ContinuousActions[1], -1f, 1f);
+        UpdateTargetCursor(aimX, aimZ);
+
+        // Charging
+        if(chargeState == 1)
+        {
+            _isCharging = true;
+            _currentCharge += Time.fixedDeltaTime; 
+            _currentCharge = Mathf.Clamp(_currentCharge, 0f, _maxCharge);
+        }
+        // Release
+        else if(_isCharging && chargeState == 0)
+        {
+            _isCharging = false;
         
-        if(Vector3.Distance(_previousPos, transform.position) < 1)
-        {
-            AddReward(-0.1f);
+            // Pseudo-code: Check if ball is close enough
+            if (Vector3.Distance(transform.localPosition, _ball.transform.localPosition) < 2f)//hitRadius value will be assigned
+            {
+                ExecuteShot(shotType, _currentCharge);
+            }
+            _currentCharge = 0f;
         }
-        else
-        {
-            AddReward(0.07f);
-        }
+
+        // Decrease the movement speed while charging
+        float activeSpeed = _isCharging ? _walkSpeed * 0.3f : _walkSpeed;
+
+        MoveAgent(actions.DiscreteActions[0],actions.DiscreteActions[1], activeSpeed);
 
         if( transform.localPosition.y < -0.5f)
         {
@@ -173,31 +213,143 @@ public class PadelPlayer : Agent
             EndEpisode();
         }
 
+        // Checking net position
+        float distToNet = Mathf.Abs(transform.localPosition.z - _net.localPosition.z);
+        if(distToNet < 2.2f || distToNet > 3f)
+        {
+            AddReward(-0.1f);
+        }
+        else
+        {
+            AddReward(0.3f);
+        }
+
+        if(Mathf.Abs(transform.localPosition.x - _initialPos.x) > 2) AddReward(-0.2f);
+
+        
+
         _previousPos = transform.position;
 
     }
 
+    // NEW: Translates the continuous [-1, 1] neural network output into physical court coordinates
+    private void UpdateTargetCursor(float aimX, float aimZ)
+    {
+        if (_targetCursor == null) return;
+
+        float mappedTargetX = aimX * 5f; // Padel court is 10m wide (-5 to 5)
+        float mappedTargetZ;
+
+        if (team == Team.Home) 
+        {
+            // Home aims at the Away side (Z goes from 0 to -10)
+            mappedTargetZ = Mathf.Lerp(0f, -10f, (aimZ + 1f) / 2f); 
+        } 
+        else 
+        {
+            // Away aims at the Home side (Z goes from 0 to 10)
+            mappedTargetZ = Mathf.Lerp(0f, 10f, (aimZ + 1f) / 2f); 
+        }
+
+        // Smoothly move the cursor to the aimed position
+        _targetCursor.localPosition = Vector3.Lerp(_targetCursor.localPosition, new Vector3(-mappedTargetX, 1.9f, mappedTargetZ), Time.deltaTime * 15f);
+    }
+
+    // NEW: Shot Meter Logic
+    private void ExecuteShot(int shotType, float chargeAmount)
+    {
+        float sweetSpotMin = 0.80f;
+        float sweetSpotMax = 0.90f;
+
+        float powerMultiplier;
+        float inaccuracyRadius;
+
+        if (chargeAmount >= sweetSpotMin && chargeAmount <= sweetSpotMax)
+        {
+            powerMultiplier = 1.0f;
+            inaccuracyRadius = 0.0f;
+            Debug.Log($"PERFECT TIMING! Green Release (Type {shotType})!");
+        }
+        else if (chargeAmount > sweetSpotMax)
+        {
+            powerMultiplier = 1.6f; 
+            inaccuracyRadius = 2.5f; 
+            Debug.Log($"OVERCHARGED! Late Release (Type {shotType})!");
+        }
+        else
+        {
+            float chargeRatio = chargeAmount / sweetSpotMin;
+            powerMultiplier = Mathf.Max(0.4f, chargeRatio); 
+            inaccuracyRadius = Mathf.Lerp(3.0f, 0.5f, chargeRatio); 
+            Debug.Log($"UNDERCHARGED! Early Release (Type {shotType})!");
+        }
+
+        // Apply the scatter radius to the current cursor position
+        if (_targetCursor != null)
+        {
+            Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * inaccuracyRadius;
+            Vector3 finalTargetPosition = new Vector3(
+                _targetCursor.position.x + randomOffset.x,
+                _targetCursor.position.y,
+                _targetCursor.position.z + randomOffset.y
+            );
+            Debug.Log($"Shot aimed at {finalTargetPosition} with power {powerMultiplier}");
+        }
+
+        // TODO: Pass the powerMultiplier and inaccuracyRadius to the BallPhysics script!
+    }
+
+    // UPDATED: Now maps keyboard inputs exclusively to Discrete Branches 
     public override void Heuristic(in ActionBuffers actionsOut)
     {
+       var discreteActions = actionsOut.DiscreteActions;
         var continuousActions = actionsOut.ContinuousActions;
 
-        float moveX = 0f;
-        float moveZ = 0f;
-        float rot = 0f;
+        // --- DISCRETE MOVEMENT & CHARGE ---
+        int moveX = 0;
+        int moveZ = 0;
+        int charge = 0;
 
         if(Keyboard.current != null)
         {
-            if(Keyboard.current.wKey.isPressed) moveZ = -1f;
-            if(Keyboard.current.sKey.isPressed) moveZ = 1f;
-            if(Keyboard.current.dKey.isPressed) moveX = 1f;
-            if(Keyboard.current.aKey.isPressed) moveX = -1f;
-            if(Keyboard.current.lKey.isPressed) rot = 1f;
-            if(Keyboard.current.kKey.isPressed) rot = -1f;
+            if(Keyboard.current.aKey.isPressed) moveX = 1; // Left
+            if(Keyboard.current.dKey.isPressed) moveX = 2; // Right
+            
+            if(Keyboard.current.wKey.isPressed) moveZ = 1; // Forward
+            if(Keyboard.current.sKey.isPressed) moveZ = 2; // Backward
+
+            if(Keyboard.current.spaceKey.isPressed) charge = 1; // Hold to charge
         }
 
-        continuousActions[0] = moveZ;
-        continuousActions[1] = moveX;
-        continuousActions[2] = rot;
+        discreteActions[0] = moveX;
+        discreteActions[1] = moveZ;
+        discreteActions[2] = 0; // always shot normal on heuristic mode
+        discreteActions[3] = charge;
+
+        // --- CONTINUOUS AIMING (Arrow Keys) ---
+        float aimX = 0f;
+        float aimZ = 0f;
+
+        if(Keyboard.current != null)
+        {
+            if(Keyboard.current.leftArrowKey.isPressed) aimX -= 1f;
+            if(Keyboard.current.rightArrowKey.isPressed) aimX += 1f;
+            if(Keyboard.current.upArrowKey.isPressed) aimZ += 1f; // Aim deeper
+            if(Keyboard.current.downArrowKey.isPressed) aimZ -= 1f; // Aim closer to net
+        }
+
+        continuousActions[0] = aimX;
+        continuousActions[1] = aimZ;
     }
 
+    private void OnCollisionEnter(Collision other) 
+    {
+        var obj = other.gameObject.tag;
+        if(obj == "Glass" || obj == "Net" || obj == "Cage")
+        {
+            Debug.Log($"Collided with {obj}, punishing.");
+            AddReward(-1f);
+            EndEpisode();
+        }
+    }
 }
