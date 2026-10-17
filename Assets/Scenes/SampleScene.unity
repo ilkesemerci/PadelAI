@@ -1169,7 +1169,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: m_BehaviorType
-      value: 1
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: m_BrainParameters.VectorObservationSize
@@ -1185,11 +1185,11 @@ PrefabInstance:
       objectReference: {fileID: 5150453720591830857}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _runSpeed
-      value: 16
+      value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _walkSpeed
-      value: 12
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _targetCursor
@@ -1198,14 +1198,14 @@ PrefabInstance:
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _shotMeterImage
       value: 
-      objectReference: {fileID: 1784985583}
+      objectReference: {fileID: 1446376884}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _lateralRunSpeed
-      value: 12
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _lateralWalkSpeed
-      value: 6
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 6679731918548990673, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: m_Name
@@ -1251,11 +1251,26 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8762567734970140295, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
+      propertyPath: m_Camera
+      value: 
+      objectReference: {fileID: 330585545}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
+--- !u!114 &1446376884 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7968241601175716677, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
+  m_PrefabInstance: {fileID: 1446376883}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!4 &1567450484 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6986195048669493195, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
@@ -1472,6 +1487,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e557aa677cd79e847944fb45ce7e6b31, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PadelEnvironmentManager
+  _ball: {fileID: 5150453720591830857}
   players: []
 --- !u!1 &1784985581
 GameObject:
@@ -1566,7 +1582,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1918792948
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1801,15 +1817,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 863905531358078712, guid: bed97aeb3ca2a944e8560799306fba76, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -2.5
       objectReference: {fileID: 0}
     - target: {fileID: 863905531358078712, guid: bed97aeb3ca2a944e8560799306fba76, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 4.85
+      value: 3.01
       objectReference: {fileID: 0}
     - target: {fileID: 863905531358078712, guid: bed97aeb3ca2a944e8560799306fba76, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -9
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 863905531358078712, guid: bed97aeb3ca2a944e8560799306fba76, type: 3}
       propertyPath: m_LocalRotation.w

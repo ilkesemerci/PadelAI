@@ -32,6 +32,7 @@ public class PadelPlayer : Agent
 
     [Header("UI References")]
     [SerializeField] private Image _shotMeterImage;
+    [SerializeField] private Canvas _playerUICanvas;
 
     [Header("Movement Settings")]
     [SerializeField] private float _walkSpeed = 10f;
@@ -39,9 +40,13 @@ public class PadelPlayer : Agent
     [SerializeField] private float _lateralWalkSpeed = 5f;
     [SerializeField] private float _lateralRunSpeed = 10f;
 
+    [Header("Aiming Settings")]
+    [SerializeField] private float _aimSpeed = 15f;
+    private Vector3 _currentAimPosition;
+
     [Header("Charge Settings")]
     private float _currentCharge = 0f;
-    private float _maxCharge = 1f;
+    private float _maxCharge = 0.6f;
     private bool _isCharging = false;
 
     private Vector3 _agentOnePosition = new Vector3(2.5f,2.9f,6f);
@@ -81,6 +86,7 @@ public class PadelPlayer : Agent
         {
             team = Team.Away;
             _initialPos = isFirstPlayer ? _agentThreePosition : _agentFourPosition;
+            if(_playerUICanvas != null) _playerUICanvas.transform.localRotation = Quaternion.Euler(90f,180f,0f);
         }
 
         _previousPos = _initialPos;
@@ -88,7 +94,6 @@ public class PadelPlayer : Agent
         _rb = GetComponent<Rigidbody>();
         _ballRb = _ball.GetComponent<Rigidbody>();
         // Configure the rb settings after
-
 
     }
 
@@ -98,60 +103,57 @@ public class PadelPlayer : Agent
         var dirToGo = Vector3.zero;
 
         // X Movement 
-        if (actionX == 1)
-        {
-            dirToGo += -transform.right;
-            activeSpeed /= 2; // slow the speed if going sideways
-        } 
-        else if (actionX == 2)
-        {
-            dirToGo += transform.right;
-            activeSpeed /= 2;
-        } 
-        else
-        {
-            _rb.linearVelocity = Vector3.zero;
-        }
+        if (actionX == 1) dirToGo += -transform.right;
+        else if (actionX == 2) dirToGo += transform.right;
 
         // Z Movement 
         if (actionZ == 1) dirToGo += transform.forward;
-        else if (actionZ == 2)
+        else if (actionZ == 2) dirToGo += -transform.forward;
+
+        // Apply speed modifiers
+        if (actionX != 0) activeSpeed *= 0.6f; // slower speed on X axis movements
+        if (actionZ == 2) activeSpeed *= 0.6f; // slower backward speed
+
+        // Apply custom kinematic movement
+        if (dirToGo != Vector3.zero)
         {
-            dirToGo += -transform.forward;
-            activeSpeed = activeSpeed * 3/5; // slower than going forward
-        } 
-        else
-        {
-            _rb.linearVelocity = Vector3.zero;
+            // Normalize the direction, multiply by speed and time, then add to current position
+            Vector3 movement = dirToGo.normalized * activeSpeed * Time.fixedDeltaTime;
+            
+            // MovePosition teleports the kinematic body while still respecting solid colliders
+            if (_rb != null) _rb.MovePosition(_rb.position + movement);
         }
-
-        // Slow the speed if going diagonal
-        if(actionZ != 0 && actionX != 0) activeSpeed /= 4;
-
-        if(_rb != null) _rb.AddForce(dirToGo.normalized * activeSpeed, ForceMode.VelocityChange);
     }
 
     public override void OnEpisodeBegin()
     {
-        if(_rb != null) _rb.linearVelocity = Vector3.zero;
         transform.localPosition = _initialPos;
         _currentCharge = 0f;
         _isCharging = false;
+
+        // Reset the aiming cursor to the center of the opponent's side
+        float defaultZ = (team == Team.Home) ? -5f : 5f;
+        _currentAimPosition = new Vector3(0f, 1.9f, defaultZ);
+        if (_targetCursor != null) _targetCursor.localPosition = _currentAimPosition;
     }
 
     public override void CollectObservations(VectorSensor sensor)
     {
-        // observes the agent's velocity (3 floats) --> (x,y,z)
-        sensor.AddObservation(_rb.linearVelocity);
-
-        // observe the ball's velocity (3 floats) --> (x,y,z)
-        sensor.AddObservation(_ballRb.linearVelocity);
+        // (3 floats) --> (x,y,z)
+        sensor.AddObservation(_ball.Velocity);
 
         // observes the agent's local position (3 floats) --> (x,y,z)
         sensor.AddObservation(transform.localPosition);
 
         // observes the ball's local position (3 floats) --> (x,y,z)
-        sensor.AddObservation(_ball.transform.localPosition);
+        sensor.AddObservation(_ball.Position);
+
+        // observes the current charge (1 float)
+        sensor.AddObservation(_currentCharge);
+
+        // observes the cursors position to adjust aim (3 floats) --> (x,y,z)
+        if(_targetCursor != null) sensor.AddObservation(_targetCursor.localPosition);
+        else sensor.AddObservation(Vector3.zero);
     }
 
     /// <summary>
@@ -227,53 +229,68 @@ public class PadelPlayer : Agent
             EndEpisode();
         }
 
-        // Checking net position
-        float distToNet = Mathf.Abs(transform.localPosition.z - _net.localPosition.z);
-        if(distToNet < 2.2f || distToNet > 3f)
+        // Continuous scaling penalty for leaving initial X position
+        float distanceFromHomeX = Mathf.Abs(transform.localPosition.x - _initialPos.x);
+        AddReward(-distanceFromHomeX * 0.002f); 
+
+        // Get ready if ball is coming towards me
+        bool ballComingToMySide = (team == Team.Home && _ball.Velocity.z < 0) || (team == Team.Away && _ball.Velocity.z > 0);
+        if (ballComingToMySide)
         {
-            AddReward(-0.1f);
+            // If ball is on my half of the X-axis, I am the active player
+            bool isMyBall = (transform.localPosition.x < 0 && _ball.Position.x < 0) || (transform.localPosition.x > 0 && _ball.Position.x > 0);
+            
+            if (isMyBall)
+            {
+                // Reward for minimizing distance to the ball
+                float distanceToBall = Vector3.Distance(transform.localPosition, _ball.Position);
+                AddReward(-distanceToBall * 0.005f); // an RL hack to actually hit the ball and not just standing
+            }
         }
-        else
-        {
-            AddReward(0.3f);
-        }
-
-        if(Mathf.Abs(transform.localPosition.x - _initialPos.x) > 2) AddReward(-0.2f);
-
-        
-
-        _previousPos = transform.position;
 
     }
 
-    // NEW: Translates the continuous [-1, 1] neural network output into physical court coordinates
     private void UpdateTargetCursor(float aimX, float aimZ)
     {
         if (_targetCursor == null) return;
 
-        float mappedTargetX = aimX * 5f; // Padel court is 10m wide (-5 to 5)
-        float mappedTargetZ;
+        if(team == Team.Home)
+        {
+            // 1. Move the cursor relative to its current position
+            _currentAimPosition.x += -aimX * _aimSpeed * Time.deltaTime;
+            _currentAimPosition.z += -aimZ * _aimSpeed * Time.deltaTime;
+        }
+        else
+        {
+            _currentAimPosition.x += aimX * _aimSpeed * Time.deltaTime;
+            _currentAimPosition.z += aimZ * _aimSpeed * Time.deltaTime;
+        }
+        
 
+        // 2. Clamp X to the court's side walls (-5m to 5m)
+        _currentAimPosition.x = Mathf.Clamp(_currentAimPosition.x, -5f, 5f);
+
+        // 3. Clamp Z to the opponent's exact half of the court
         if (team == Team.Home) 
         {
-            // Home aims at the Away side (Z goes from 0 to -10)
-            mappedTargetZ = Mathf.Lerp(0f, -10f, (aimZ + 1f) / 2f); 
+            // Home team aims at Away side (0 to -9.87m, avoiding the net)
+            _currentAimPosition.z = Mathf.Clamp(_currentAimPosition.z, -9.87f, -0.5f); 
         } 
         else 
         {
-            // Away aims at the Home side (Z goes from 0 to 10)
-            mappedTargetZ = Mathf.Lerp(0f, 10f, (aimZ + 1f) / 2f); 
+            // Away team aims at Home side (0 to 9.87m, avoiding the net)
+            _currentAimPosition.z = Mathf.Clamp(_currentAimPosition.z, 0.5f, 9.87f); 
         }
 
-        // Smoothly move the cursor to the aimed position
-        _targetCursor.localPosition = Vector3.Lerp(_targetCursor.localPosition, new Vector3(-mappedTargetX, 1.9f, mappedTargetZ), Time.deltaTime * 15f);
+        // 4. Apply the position instantly for accurate ML-Agent training
+        _targetCursor.localPosition = _currentAimPosition;
     }
 
     // NEW: Shot Meter Logic
     private void ExecuteShot(int shotType, float chargeAmount)
     {
-        float sweetSpotMin = 0.80f;
-        float sweetSpotMax = 0.90f;
+        float sweetSpotMin = 0.48f;
+        float sweetSpotMax = 0.54f;
 
         float powerMultiplier;
         float inaccuracyRadius;
@@ -282,12 +299,14 @@ public class PadelPlayer : Agent
         {
             powerMultiplier = 1.0f;
             inaccuracyRadius = 0.0f;
+            AddReward(1f);
             Debug.Log($"PERFECT TIMING! Green Release (Type {shotType})!");
         }
         else if (chargeAmount > sweetSpotMax)
         {
             powerMultiplier = 1.6f; 
             inaccuracyRadius = 2.5f; 
+            AddReward(-0.2f);
             Debug.Log($"OVERCHARGED! Late Release (Type {shotType})!");
         }
         else
@@ -295,6 +314,7 @@ public class PadelPlayer : Agent
             float chargeRatio = chargeAmount / sweetSpotMin;
             powerMultiplier = Mathf.Max(0.4f, chargeRatio); 
             inaccuracyRadius = Mathf.Lerp(3.0f, 0.5f, chargeRatio); 
+            AddReward(0.2f);
             Debug.Log($"UNDERCHARGED! Early Release (Type {shotType})!");
         }
 
@@ -323,7 +343,7 @@ public class PadelPlayer : Agent
 
             // If they greened it (1.0), it lands perfectly. If overcharged (1.6), it flies out.
             Vector3 finalVelocity = idealVelocity * powerMultiplier;
-            _ball.Launch(finalVelocity);
+            _ball.Launch(finalVelocity, team);
         }
 
         // TODO: Pass the powerMultiplier and inaccuracyRadius to the BallPhysics script!
