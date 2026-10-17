@@ -7,8 +7,13 @@ public class PadelEnvironmentManager : MonoBehaviour
     private SimpleMultiAgentGroup _homeTeamGroup;
     private SimpleMultiAgentGroup _awayTeamGroup;
 
+    [SerializeField] private BallPhysics _ball;
+
     [Tooltip("Assign the 4 PadelPlayer agents in the inspector, or let the script find them.")]
     public List<PadelPlayer> players = new List<PadelPlayer>();
+
+    private int _homeBounces = 0;
+    private int _awayBounces = 0;
 
     void Start()
     {
@@ -34,8 +39,57 @@ public class PadelEnvironmentManager : MonoBehaviour
                 _awayTeamGroup.RegisterAgent(player);
             }
         }
+
+        _ball.OnBallEvent += HandleBallEvent;
+    }
+
+    private void HandleBallEvent(BallEvent evt, Vector3 pos)
+    {
+        // Check which side of the net the event happened on
+        bool isHomeSide = pos.z > 0f; 
+
+        if (evt == BallEvent.FloorBounce)
+        {
+            if (isHomeSide) _homeBounces++;
+            else _awayBounces++;
+
+            // Double Bounce = Point Loss
+            if (_homeBounces >= 2) EndPoint(Team.Away); 
+            else if (_awayBounces >= 2) EndPoint(Team.Home);
+        }
+        else if (evt == BallEvent.Out)
+        {
+            // If it goes out, the team that last hit it loses the point
+            if (_ball.LastHitterTeam == Team.Home) EndPoint(Team.Away);
+            else EndPoint(Team.Home);
+        }
+    }
+
+    private void EndPoint(Team winningTeam)
+    {
+        if (winningTeam == Team.Home)
+        {
+            _homeTeamGroup.AddGroupReward(1f);
+            _awayTeamGroup.AddGroupReward(-1f);
+        }
+        else
+        {
+            _homeTeamGroup.AddGroupReward(-1f);
+            _awayTeamGroup.AddGroupReward(1f);
+        }
+
+        _homeTeamGroup.EndGroupEpisode();
+        _awayTeamGroup.EndGroupEpisode();
         
-        Debug.Log("Agents successfully registered to their MultiAgentGroups.");
+        ResetCourt();
+    }
+
+    private void ResetCourt()
+    {
+        _homeBounces = 0;
+        _awayBounces = 0;
+
+        _ball.PlaceAt(new Vector3(-2.5f, 3f, 5f)); 
     }
 
     // Helper methods to manage rewards for the whole team from other scripts

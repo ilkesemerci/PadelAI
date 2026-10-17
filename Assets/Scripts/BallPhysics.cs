@@ -27,6 +27,8 @@ public class BallPhysics : MonoBehaviour
     // Other scripts (referee, agents, tests) subscribe to this to hear what happened
     public event Action<BallEvent, Vector3> OnBallEvent;
 
+    public Team? LastHitterTeam {get; private set;}
+
     public bool InFlight { get; private set; }
     public Vector3 Velocity { get; private set; }
     public Vector3 Position => transform.localPosition;
@@ -46,10 +48,12 @@ public class BallPhysics : MonoBehaviour
         transform.localPosition = localPosition;
         Velocity = Vector3.zero;
         InFlight = false;
+        LastHitterTeam = null;
     }
 
-    public void Launch(Vector3 velocity)
+    public void Launch(Vector3 velocity, Team hitterTeam)
     {
+        LastHitterTeam = hitterTeam;
         StartArc(transform.localPosition, velocity);
         InFlight = true;
     }
