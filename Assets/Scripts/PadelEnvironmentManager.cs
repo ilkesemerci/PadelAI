@@ -9,6 +9,12 @@ public class PadelEnvironmentManager : MonoBehaviour
 
     [SerializeField] private BallPhysics _ball;
 
+    [Header("Ball Feed (start of every point)")]
+    [SerializeField] private Vector3 _feedPosition = new Vector3(-2.5f, 3f, 5f); // where the ball starts (Home side)
+    [SerializeField] private float _feedArcHeight = 2.5f;                       // apex above the floor
+    [SerializeField] private Vector2 _feedTargetX = new Vector2(-4f, 4f);       // random landing range on the Away side
+    [SerializeField] private Vector2 _feedTargetZ = new Vector2(-8f, -2f);
+
     [Tooltip("Assign the 4 PadelPlayer agents in the inspector, or let the script find them.")]
     public List<PadelPlayer> players = new List<PadelPlayer>();
 
@@ -41,6 +47,8 @@ public class PadelEnvironmentManager : MonoBehaviour
         }
 
         _ball.OnBallEvent += HandleBallEvent;
+
+        ResetCourt(); // first point starts with a feed too
     }
 
     private void HandleBallEvent(BallEvent evt, Vector3 pos)
@@ -89,7 +97,12 @@ public class PadelEnvironmentManager : MonoBehaviour
         _homeBounces = 0;
         _awayBounces = 0;
 
-        _ball.PlaceAt(new Vector3(-2.5f, 3f, 5f)); 
+        // Throw the ball over the net from the same spot every point, so the Away team has to react
+        _ball.PlaceAt(_feedPosition);
+        float targetX = Random.Range(_feedTargetX.x, _feedTargetX.y);
+        float targetZ = Random.Range(_feedTargetZ.x, _feedTargetZ.y);
+        Vector3 feedVelocity = _ball.VelocityToLandAt(_feedPosition, targetX, targetZ, _feedArcHeight);
+        _ball.Launch(feedVelocity, Team.Home);
     }
 
     // Helper methods to manage rewards for the whole team from other scripts

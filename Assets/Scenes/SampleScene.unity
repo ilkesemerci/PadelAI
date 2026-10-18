@@ -827,14 +827,6 @@ PrefabInstance:
       propertyPath: TeamId
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
-      propertyPath: m_BehaviorType
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
-      propertyPath: m_BrainParameters.VectorObservationSize
-      value: 9
-      objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _net
       value: 
@@ -1167,14 +1159,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 766867323}
     m_Modifications:
-    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
-      propertyPath: m_BehaviorType
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
-      propertyPath: m_BrainParameters.VectorObservationSize
-      value: 9
-      objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _net
       value: 
@@ -1284,14 +1268,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 766867323}
     m_Modifications:
-    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
-      propertyPath: m_BehaviorType
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
-      propertyPath: m_BrainParameters.VectorObservationSize
-      value: 9
-      objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _net
       value: 
@@ -1364,14 +1340,6 @@ PrefabInstance:
     - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: TeamId
       value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
-      propertyPath: m_BehaviorType
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
-      propertyPath: m_BrainParameters.VectorObservationSize
-      value: 9
       objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _net

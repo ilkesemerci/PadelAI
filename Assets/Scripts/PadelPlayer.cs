@@ -58,6 +58,7 @@ public class PadelPlayer : Agent
     private Rigidbody _ballRb;
     private Vector3 _initialPos;
     private Vector3 _previousPos;
+    private float _prevBallDist;
 
     private BehaviorParameters _behaviorParameters;
 
@@ -135,25 +136,20 @@ public class PadelPlayer : Agent
         float defaultZ = (team == Team.Home) ? -5f : 5f;
         _currentAimPosition = new Vector3(0f, 1.9f, defaultZ);
         if (_targetCursor != null) _targetCursor.localPosition = _currentAimPosition;
+
+        _prevBallDist = Vector3.Distance(transform.localPosition, _ball.Position);
     }
+
+    // Home is rotated 180°, so flip x/z for Home: both teams then see the court the same way
+    private Vector3 Mirror(Vector3 v) => team == Team.Home ? new Vector3(-v.x, v.y, -v.z) : v;
 
     public override void CollectObservations(VectorSensor sensor)
     {
-        // (3 floats) --> (x,y,z)
-        sensor.AddObservation(_ball.Velocity);
-
-        // observes the agent's local position (3 floats) --> (x,y,z)
-        sensor.AddObservation(transform.localPosition);
-
-        // observes the ball's local position (3 floats) --> (x,y,z)
-        sensor.AddObservation(_ball.Position);
-
-        // observes the current charge (1 float)
-        sensor.AddObservation(_currentCharge);
-
-        // observes the cursors position to adjust aim (3 floats) --> (x,y,z)
-        if(_targetCursor != null) sensor.AddObservation(_targetCursor.localPosition);
-        else sensor.AddObservation(Vector3.zero);
+        sensor.AddObservation(Mirror(_ball.Position - transform.localPosition)); // where the ball is, relative to me (3)
+        sensor.AddObservation(Mirror(_ball.Velocity));                           // ball velocity (3)
+        sensor.AddObservation(Mirror(transform.localPosition));                  // my position on the court (3)
+        sensor.AddObservation(_currentCharge);                                   // charge (1)
+        sensor.AddObservation(_targetCursor != null ? Mirror(_targetCursor.localPosition) : Vector3.zero); // aim (3)
     }
 
     /// <summary>
@@ -229,24 +225,12 @@ public class PadelPlayer : Agent
             EndEpisode();
         }
 
-        // Continuous scaling penalty for leaving initial X position
-        float distanceFromHomeX = Mathf.Abs(transform.localPosition.x - _initialPos.x);
-        AddReward(-distanceFromHomeX * 0.002f); 
-
-        // Get ready if ball is coming towards me
-        bool ballComingToMySide = (team == Team.Home && _ball.Velocity.z < 0) || (team == Team.Away && _ball.Velocity.z > 0);
-        if (ballComingToMySide)
-        {
-            // If ball is on my half of the X-axis, I am the active player
-            bool isMyBall = (transform.localPosition.x < 0 && _ball.Position.x < 0) || (transform.localPosition.x > 0 && _ball.Position.x > 0);
-            
-            if (isMyBall)
-            {
-                // Reward for minimizing distance to the ball
-                float distanceToBall = Vector3.Distance(transform.localPosition, _ball.Position);
-                AddReward(-distanceToBall * 0.005f); // an RL hack to actually hit the ball and not just standing
-            }
-        }
+        // Reward closing the distance to the ball when it's coming to my half of the court
+        float ballDist = Vector3.Distance(transform.localPosition, _ball.Position);
+        bool ballComingToMySide = (team == Team.Home && _ball.Velocity.z > 0) || (team == Team.Away && _ball.Velocity.z < 0);
+        bool isMyBall = (transform.localPosition.x < 0) == (_ball.Position.x < 0);
+        if (ballComingToMySide && isMyBall) AddReward((_prevBallDist - ballDist) * 0.05f);
+        _prevBallDist = ballDist;
 
     }
 
@@ -306,7 +290,7 @@ public class PadelPlayer : Agent
         {
             powerMultiplier = 1.6f; 
             inaccuracyRadius = 2.5f; 
-            AddReward(-0.2f);
+            AddReward(0.5f); // any hit is rewarded
             Debug.Log($"OVERCHARGED! Late Release (Type {shotType})!");
         }
         else
@@ -314,7 +298,7 @@ public class PadelPlayer : Agent
             float chargeRatio = chargeAmount / sweetSpotMin;
             powerMultiplier = Mathf.Max(0.4f, chargeRatio); 
             inaccuracyRadius = Mathf.Lerp(3.0f, 0.5f, chargeRatio); 
-            AddReward(0.2f);
+            AddReward(0.5f); // any hit is rewarded
             Debug.Log($"UNDERCHARGED! Early Release (Type {shotType})!");
         }
 
