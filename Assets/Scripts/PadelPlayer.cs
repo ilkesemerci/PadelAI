@@ -58,6 +58,9 @@ public class PadelPlayer : Agent
     private Rigidbody _ballRb;
     private Vector3 _initialPos;
     private Vector3 _previousPos;
+    private float _prevBallDist;
+    private bool _waitingForLanding; // I hit the ball and haven't seen where it landed yet
+    private bool _myZoneIsLeft;      // my half of our side: left (x < 0) or right (x > 0) of the centre line
 
     private BehaviorParameters _behaviorParameters;
 
@@ -90,8 +93,10 @@ public class PadelPlayer : Agent
         }
 
         _previousPos = _initialPos;
+        _myZoneIsLeft = _initialPos.x < 0;
 
         _rb = GetComponent<Rigidbody>();
+        _ball.OnBallEvent += OnBallEvent;
         _ballRb = _ball.GetComponent<Rigidbody>();
         // Configure the rb settings after
 
@@ -135,25 +140,22 @@ public class PadelPlayer : Agent
         float defaultZ = (team == Team.Home) ? -5f : 5f;
         _currentAimPosition = new Vector3(0f, 1.9f, defaultZ);
         if (_targetCursor != null) _targetCursor.localPosition = _currentAimPosition;
+
+        _prevBallDist = Vector3.Distance(transform.localPosition, _ball.Position);
+        _waitingForLanding = false;
     }
+
+    // Home is rotated 180°, so flip x/z for Home: both teams then see the court the same way
+    private Vector3 Mirror(Vector3 v) => team == Team.Home ? new Vector3(-v.x, v.y, -v.z) : v;
 
     public override void CollectObservations(VectorSensor sensor)
     {
-        // (3 floats) --> (x,y,z)
-        sensor.AddObservation(_ball.Velocity);
-
-        // observes the agent's local position (3 floats) --> (x,y,z)
-        sensor.AddObservation(transform.localPosition);
-
-        // observes the ball's local position (3 floats) --> (x,y,z)
-        sensor.AddObservation(_ball.Position);
-
-        // observes the current charge (1 float)
-        sensor.AddObservation(_currentCharge);
-
-        // observes the cursors position to adjust aim (3 floats) --> (x,y,z)
-        if(_targetCursor != null) sensor.AddObservation(_targetCursor.localPosition);
-        else sensor.AddObservation(Vector3.zero);
+        sensor.AddObservation(Mirror(_ball.Position - transform.localPosition)); // where the ball is, relative to me (3)
+        sensor.AddObservation(Mirror(_ball.Velocity));                           // ball velocity (3)
+        sensor.AddObservation(Mirror(transform.localPosition));                  // my position on the court (3)
+        sensor.AddObservation(_currentCharge);                                   // charge (1)
+        sensor.AddObservation(_targetCursor != null ? Mirror(_targetCursor.localPosition) : Vector3.zero); // aim (3)
+        sensor.AddObservation(Mirror(_initialPos).x > 0 ? 1f : -1f);             // which half is mine (1)
     }
 
     /// <summary>
@@ -206,7 +208,8 @@ public class PadelPlayer : Agent
             _isCharging = false;
         
             // Pseudo-code: Check if ball is close enough
-            if (Vector3.Distance(transform.localPosition, _ball.transform.localPosition) < 2f)//hitRadius value will be assigned
+            // Only the team that didn't hit last may hit (no hitting your own team's shot again)
+            if (_ball.LastHitterTeam != team && Vector3.Distance(transform.localPosition, _ball.transform.localPosition) < 2f)//hitRadius value will be assigned
             {
                 ExecuteShot(shotType, _currentCharge);
             }
@@ -229,24 +232,14 @@ public class PadelPlayer : Agent
             EndEpisode();
         }
 
-        // Continuous scaling penalty for leaving initial X position
-        float distanceFromHomeX = Mathf.Abs(transform.localPosition.x - _initialPos.x);
-        AddReward(-distanceFromHomeX * 0.002f); 
+        // Reward closing the distance to the ball when it's mine: the other team hit it last and it's in my half
+        float ballDist = Vector3.Distance(transform.localPosition, _ball.Position);
+        bool isMyBall = _ball.LastHitterTeam != team && (_ball.Position.x < 0) == _myZoneIsLeft;
+        if (isMyBall) AddReward((_prevBallDist - ballDist) * 0.05f);
+        _prevBallDist = ballDist;
 
-        // Get ready if ball is coming towards me
-        bool ballComingToMySide = (team == Team.Home && _ball.Velocity.z < 0) || (team == Team.Away && _ball.Velocity.z > 0);
-        if (ballComingToMySide)
-        {
-            // If ball is on my half of the X-axis, I am the active player
-            bool isMyBall = (transform.localPosition.x < 0 && _ball.Position.x < 0) || (transform.localPosition.x > 0 && _ball.Position.x > 0);
-            
-            if (isMyBall)
-            {
-                // Reward for minimizing distance to the ball
-                float distanceToBall = Vector3.Distance(transform.localPosition, _ball.Position);
-                AddReward(-distanceToBall * 0.005f); // an RL hack to actually hit the ball and not just standing
-            }
-        }
+        // Penalty for every step spent past the centre line (x = 0), in my partner's half
+        if ((transform.localPosition.x < 0) != _myZoneIsLeft) AddReward(-0.005f);
 
     }
 
@@ -299,14 +292,14 @@ public class PadelPlayer : Agent
         {
             powerMultiplier = 1.0f;
             inaccuracyRadius = 0.0f;
-            AddReward(1f);
+            AddReward(0.5f); // touching is cheap; landing it on the other side pays (OnBallEvent)
             Debug.Log($"PERFECT TIMING! Green Release (Type {shotType})!");
         }
         else if (chargeAmount > sweetSpotMax)
         {
             powerMultiplier = 1.6f; 
             inaccuracyRadius = 2.5f; 
-            AddReward(-0.2f);
+            AddReward(0.1f);
             Debug.Log($"OVERCHARGED! Late Release (Type {shotType})!");
         }
         else
@@ -314,7 +307,7 @@ public class PadelPlayer : Agent
             float chargeRatio = chargeAmount / sweetSpotMin;
             powerMultiplier = Mathf.Max(0.4f, chargeRatio); 
             inaccuracyRadius = Mathf.Lerp(3.0f, 0.5f, chargeRatio); 
-            AddReward(0.2f);
+            AddReward(0.1f);
             Debug.Log($"UNDERCHARGED! Early Release (Type {shotType})!");
         }
 
@@ -344,6 +337,7 @@ public class PadelPlayer : Agent
             // If they greened it (1.0), it lands perfectly. If overcharged (1.6), it flies out.
             Vector3 finalVelocity = idealVelocity * powerMultiplier;
             _ball.Launch(finalVelocity, team);
+            _waitingForLanding = true;
         }
 
         // TODO: Pass the powerMultiplier and inaccuracyRadius to the BallPhysics script!
@@ -392,7 +386,17 @@ public class PadelPlayer : Agent
         continuousActions[1] = aimZ;
     }
 
-    private void OnCollisionEnter(Collision other) 
+    // Judge my last shot by its first floor bounce: other side = good, my side / net / out = bad
+    private void OnBallEvent(BallEvent evt, Vector3 pos)
+    {
+        if (!_waitingForLanding || evt == BallEvent.WallBounce) return;
+        _waitingForLanding = false;
+        if (_ball.LastHitterTeam != team) return; // an opponent volleyed it first
+        bool landedOnOtherSide = evt == BallEvent.FloorBounce && (team == Team.Home ? pos.z < 0 : pos.z > 0);
+        AddReward(landedOnOtherSide ? 1f : -0.5f);
+    }
+
+    private void OnCollisionEnter(Collision other)
     {
         var obj = other.gameObject.tag;
         if(obj == "Glass" || obj == "Net" || obj == "Cage")
