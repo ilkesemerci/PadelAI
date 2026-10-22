@@ -61,6 +61,13 @@ public class PadelPlayer : Agent
     private float _prevBallDist;
     private bool _waitingForLanding; // I hit the ball and haven't seen where it landed yet
     private bool _myZoneIsLeft;      // my half of our side: left (x < 0) or right (x > 0) of the centre line
+    private PadelEnvironmentManager _env;
+
+    public bool ZoneIsLeft => _myZoneIsLeft;
+    public Vector3 ServeSpot => new Vector3(_initialPos.x, _initialPos.y, Mathf.Sign(_initialPos.z) * 8f); // behind my service line
+    private bool IsServing => _env.Server == this && _ball.LastHitterTeam == null;
+    // My turn to hit: before the serve only the server; after that, the team that didn't hit last
+    private bool MyTurn => _ball.LastHitterTeam == null ? _env.Server == this : _ball.LastHitterTeam != team;
 
     private BehaviorParameters _behaviorParameters;
 
@@ -94,6 +101,7 @@ public class PadelPlayer : Agent
 
         _previousPos = _initialPos;
         _myZoneIsLeft = _initialPos.x < 0;
+        _env = transform.root.GetComponentInChildren<PadelEnvironmentManager>();
 
         _rb = GetComponent<Rigidbody>();
         _ball.OnBallEvent += OnBallEvent;
@@ -132,7 +140,7 @@ public class PadelPlayer : Agent
 
     public override void OnEpisodeBegin()
     {
-        transform.localPosition = _initialPos;
+        transform.localPosition = _env.Server == this ? ServeSpot : _initialPos;
         _currentCharge = 0f;
         _isCharging = false;
 
@@ -156,6 +164,7 @@ public class PadelPlayer : Agent
         sensor.AddObservation(_currentCharge);                                   // charge (1)
         sensor.AddObservation(_targetCursor != null ? Mirror(_targetCursor.localPosition) : Vector3.zero); // aim (3)
         sensor.AddObservation(Mirror(_initialPos).x > 0 ? 1f : -1f);             // which half is mine (1)
+        sensor.AddObservation(IsServing ? 1f : 0f);                              // I have to serve now (1)
     }
 
     /// <summary>
@@ -208,8 +217,7 @@ public class PadelPlayer : Agent
             _isCharging = false;
         
             // Pseudo-code: Check if ball is close enough
-            // Only the team that didn't hit last may hit (no hitting your own team's shot again)
-            if (_ball.LastHitterTeam != team && Vector3.Distance(transform.localPosition, _ball.transform.localPosition) < 2f)//hitRadius value will be assigned
+            if (MyTurn && Vector3.Distance(transform.localPosition, _ball.transform.localPosition) < 2f)//hitRadius value will be assigned
             {
                 ExecuteShot(shotType, _currentCharge);
             }
@@ -232,9 +240,9 @@ public class PadelPlayer : Agent
             EndEpisode();
         }
 
-        // Reward closing the distance to the ball when it's mine: the other team hit it last and it's in my half
+        // Reward closing the distance to the ball when it's my turn and the ball is in my half
         float ballDist = Vector3.Distance(transform.localPosition, _ball.Position);
-        bool isMyBall = _ball.LastHitterTeam != team && (_ball.Position.x < 0) == _myZoneIsLeft;
+        bool isMyBall = MyTurn && (_ball.Position.x < 0) == _myZoneIsLeft;
         if (isMyBall) AddReward((_prevBallDist - ballDist) * 0.05f);
         _prevBallDist = ballDist;
 
