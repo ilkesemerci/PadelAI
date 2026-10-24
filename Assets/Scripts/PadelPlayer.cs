@@ -45,9 +45,8 @@ public class PadelPlayer : Agent
     private Vector3 _currentAimPosition;
 
     [Header("Charge Settings")]
-    private float _currentCharge = 0f;
-    private float _maxCharge = 0.6f;
-    private bool _isCharging = false;
+    private float _maxCharge = 0.6f;          // shot power maps to a charge of 0.._maxCharge (sweet spot 0.48–0.54)
+    private float _chargeStartTime = -1f;     // Heuristic (keyboard) only: when Space was pressed
 
     private Vector3 _agentOnePosition = new Vector3(2.5f,2.9f,6f);
     private Vector3 _agentTwoPosition = new Vector3(-2.5f,2.9f,6f);
@@ -66,6 +65,7 @@ public class PadelPlayer : Agent
     private bool IsServing => _env.Server == this && _ball.LastHitterTeam == null;
     // My turn to hit: before the serve only the server; after that, the team that didn't hit last
     private bool MyTurn => _ball.LastHitterTeam == null ? _env.Server == this : _ball.LastHitterTeam != team;
+    private bool CanHit => MyTurn && Vector3.Distance(transform.localPosition, _ball.Position) < 2f;
 
     private BehaviorParameters _behaviorParameters;
 
@@ -74,7 +74,7 @@ public class PadelPlayer : Agent
         PadelPlayer[] agentsInScene = Object.FindObjectsByType<PadelPlayer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 
         AgentList = new List<PadelPlayer>(agentsInScene);
-        Debug.Log($"Found {AgentList.Count} agents in the scene.");
+        _env.Log($"Found {AgentList.Count} agents in the scene.");
     }
     public override void Initialize()
     {
@@ -129,16 +129,19 @@ public class PadelPlayer : Agent
             // Normalize the direction, multiply by speed and time, then add to current position
             Vector3 movement = dirToGo.normalized * activeSpeed * Time.fixedDeltaTime;
             
-            // MovePosition teleports the kinematic body while still respecting solid colliders
-            if (_rb != null) _rb.MovePosition(_rb.position + movement);
+            // Solid court: stay between the side walls, the back wall and the net, on my own side
+            // (kinematic bodies pass through colliders, so the walls are enforced here)
+            Vector3 next = transform.parent.InverseTransformPoint(_rb.position + movement);
+            float side = Mathf.Sign(_initialPos.z);                       // +1 Home side, -1 Away side
+            next.x = Mathf.Clamp(next.x, -4.6f, 4.6f);
+            next.z = side * Mathf.Clamp(next.z * side, 0.6f, 9.3f);
+            _rb.MovePosition(transform.parent.TransformPoint(next));
         }
     }
 
     public override void OnEpisodeBegin()
     {
         transform.localPosition = _env.Server == this ? ServeSpot : _initialPos;
-        _currentCharge = 0f;
-        _isCharging = false;
 
         // Reset the aiming cursor to the center of the opponent's side
         float defaultZ = (team == Team.Home) ? -5f : 5f;
@@ -157,8 +160,8 @@ public class PadelPlayer : Agent
         sensor.AddObservation(Mirror(_ball.Position - transform.localPosition)); // where the ball is, relative to me (3)
         sensor.AddObservation(Mirror(_ball.Velocity));                           // ball velocity (3)
         sensor.AddObservation(Mirror(transform.localPosition));                  // my position on the court (3)
-        sensor.AddObservation(_currentCharge);                                   // charge (1)
-        sensor.AddObservation(_targetCursor != null ? Mirror(_targetCursor.localPosition) : Vector3.zero); // aim (3)
+        sensor.AddObservation(CanHit ? 1f : 0f);                                 // a swing now would hit the ball (1)
+        sensor.AddObservation(Mirror(_currentAimPosition));                      // my own aim target (3)
         sensor.AddObservation(Mirror(_initialPos).x > 0 ? 1f : -1f);             // which half is mine (1)
         sensor.AddObservation(IsServing ? 1f : 0f);                              // I have to serve now (1)
     }
@@ -169,7 +172,8 @@ public class PadelPlayer : Agent
     /// <param name="actions"> [0] --> X movement (0 = Idle, 1 = Left, 2 = Right),
     ///                        [1] --> Z movement(0 = Idle, 1 = Forward, 2 = Backward),
     ///                        [2] --> Shot type (0 = Normal, 1 = Lob, 2 = Power), 
-    ///                        [3] --> Charge state (0 = Release/Idle, 1 = Hold/Charge) </param>
+    ///                        [3] --> Swing (0 = No, 1 = Hit the ball now if I can)
+    ///          Continuous:   [0], [1] --> aim cursor movement, [2] --> shot power (-1..1 → charge 0..0.6) </param>
     public override void OnActionReceived(ActionBuffers actions)
     {
         // Individual rewards
@@ -188,47 +192,20 @@ public class PadelPlayer : Agent
         //_agentGroup.GroupEpisodeInterrupted();
 
         int shotType = actions.DiscreteActions[2];
-        int chargeState = actions.DiscreteActions[3];
+        bool swing = actions.DiscreteActions[3] == 1;
 
         // NEW: Aiming Logic using Continuous Actions
         float aimX = Mathf.Clamp(actions.ContinuousActions[0], -1f, 1f);
         float aimZ = Mathf.Clamp(actions.ContinuousActions[1], -1f, 1f);
         UpdateTargetCursor(aimX, aimZ);
 
-        // Charging
-        if(chargeState == 1)
-        {
-            _isCharging = true;
-            _currentCharge += Time.fixedDeltaTime; 
-            _currentCharge = Mathf.Clamp(_currentCharge, 0f, _maxCharge);
+        // Shot power is chosen directly: -1..1 maps to a charge of 0.._maxCharge (no holding a button for RL)
+        float charge = (Mathf.Clamp(actions.ContinuousActions[2], -1f, 1f) + 1f) * 0.5f * _maxCharge;
+        if (_shotMeterImage != null) _shotMeterImage.fillAmount = charge / _maxCharge; // shows the chosen power
 
-            if(_shotMeterImage != null)
-            {
-                _shotMeterImage.fillAmount = _currentCharge / _maxCharge;
-            }
-        }
-        // Release
-        else if(_isCharging && chargeState == 0)
-        {
-            _isCharging = false;
-        
-            // Pseudo-code: Check if ball is close enough
-            if (MyTurn && Vector3.Distance(transform.localPosition, _ball.transform.localPosition) < 2f)//hitRadius value will be assigned
-            {
-                ExecuteShot(shotType, _currentCharge);
-            }
-            _currentCharge = 0f;
+        if (swing && CanHit) ExecuteShot(shotType, charge);
 
-            if(_shotMeterImage != null)
-            {
-                _shotMeterImage.fillAmount = 0f;
-            }
-        }
-
-        // Decrease the movement speed while charging
-        float activeSpeed = _isCharging ? _walkSpeed * 0.3f : _walkSpeed;
-
-        MoveAgent(actions.DiscreteActions[0],actions.DiscreteActions[1], activeSpeed);
+        MoveAgent(actions.DiscreteActions[0], actions.DiscreteActions[1], _walkSpeed);
 
         if( transform.localPosition.y < -0.5f)
         {
@@ -249,8 +226,6 @@ public class PadelPlayer : Agent
 
     private void UpdateTargetCursor(float aimX, float aimZ)
     {
-        if (_targetCursor == null) return;
-
         if(team == Team.Home)
         {
             // 1. Move the cursor relative to its current position
@@ -279,8 +254,9 @@ public class PadelPlayer : Agent
             _currentAimPosition.z = Mathf.Clamp(_currentAimPosition.z, 0.5f, 9.87f); 
         }
 
-        // 4. Apply the position instantly for accurate ML-Agent training
-        _targetCursor.localPosition = _currentAimPosition;
+        // 4. Show it on the cursor (display only: in the Training Scene several players share one cursor,
+        //    so the aim itself always comes from _currentAimPosition)
+        if (_targetCursor != null) _targetCursor.localPosition = _currentAimPosition;
     }
 
     // NEW: Shot Meter Logic
@@ -297,14 +273,14 @@ public class PadelPlayer : Agent
             powerMultiplier = 1.0f;
             inaccuracyRadius = 0.0f;
             AddReward(0.5f); // touching is cheap; landing it on the other side pays (OnBallEvent)
-            Debug.Log($"PERFECT TIMING! Green Release (Type {shotType})!");
+            _env.Log($"PERFECT TIMING! Green Release (Type {shotType})!");
         }
         else if (chargeAmount > sweetSpotMax)
         {
             powerMultiplier = 1.6f; 
             inaccuracyRadius = 2.5f; 
             AddReward(-0.01f);
-            Debug.Log($"OVERCHARGED! Late Release (Type {shotType})!");
+            _env.Log($"OVERCHARGED! Late Release (Type {shotType})!");
         }
         else
         {
@@ -312,17 +288,17 @@ public class PadelPlayer : Agent
             powerMultiplier = Mathf.Max(0.4f, chargeRatio); 
             inaccuracyRadius = Mathf.Lerp(3.0f, 0.5f, chargeRatio); 
             AddReward(chargeRatio * 0.5f);
-            Debug.Log($"UNDERCHARGED! Early Release (Type {shotType})!");
+            _env.Log($"UNDERCHARGED! Early Release (Type {shotType})!");
         }
 
         // Apply the scatter radius to the current cursor position
-        if (_targetCursor != null && _ball != null)
+        if (_ball != null)
         {
             Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * inaccuracyRadius;
             Vector3 finalTargetPosition = new Vector3(
-                _targetCursor.position.x + randomOffset.x,
-                _targetCursor.position.y,
-                _targetCursor.position.z + randomOffset.y
+                _currentAimPosition.x + randomOffset.x,
+                _currentAimPosition.y,
+                _currentAimPosition.z + randomOffset.y
             );
 
             // determine arc height based on the shot type
@@ -339,8 +315,10 @@ public class PadelPlayer : Agent
 
             // If they greened it (1.0), it lands perfectly. If overcharged (1.6), it flies out.
             Vector3 finalVelocity = idealVelocity * powerMultiplier;
+            bool isServe = _ball.LastHitterTeam == null;      // before Launch: nobody has hit yet this point
             _ball.Launch(finalVelocity, team);
-            _waitingForLanding = true;
+            _waitingForLanding = !isServe;                    // serves are judged by the manager (service box)
+            _env.RecordHit(perfect: inaccuracyRadius == 0f); // only perfect timing has zero scatter
         }
 
         // TODO: Pass the powerMultiplier and inaccuracyRadius to the BallPhysics script!
@@ -355,23 +333,27 @@ public class PadelPlayer : Agent
         // --- DISCRETE MOVEMENT & CHARGE ---
         int moveX = 0;
         int moveZ = 0;
-        int charge = 0;
 
         if(Keyboard.current != null)
         {
             if(Keyboard.current.aKey.isPressed) moveX = 1; // Left
             if(Keyboard.current.dKey.isPressed) moveX = 2; // Right
-            
+
             if(Keyboard.current.wKey.isPressed) moveZ = 1; // Forward
             if(Keyboard.current.sKey.isPressed) moveZ = 2; // Backward
-
-            if(Keyboard.current.spaceKey.isPressed) charge = 1; // Hold to charge
         }
 
+        // Hold Space to charge, release to swing: the hold time becomes the shot power
+        bool space = Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
+        if (space && _chargeStartTime < 0f) _chargeStartTime = Time.time;
+        float held = _chargeStartTime < 0f ? 0f : Mathf.Min(Time.time - _chargeStartTime, _maxCharge);
+        bool released = !space && _chargeStartTime >= 0f;
+        if (!space) _chargeStartTime = -1f;
         discreteActions[0] = moveX;
         discreteActions[1] = moveZ;
         discreteActions[2] = 0; // always shot normal on heuristic mode
-        discreteActions[3] = charge;
+        discreteActions[3] = released ? 1 : 0;              // swing on release
+        continuousActions[2] = held / _maxCharge * 2f - 1f;  // charge 0.._maxCharge → power -1..1
 
         // --- CONTINUOUS AIMING (Arrow Keys) ---
         float aimX = 0f;
@@ -402,10 +384,7 @@ public class PadelPlayer : Agent
     private void OnCollisionEnter(Collision other)
     {
         var obj = other.gameObject.tag;
-        if(obj == "Glass" || obj == "Net" || obj == "Cage")
-        {
-            AddReward(-1f);
-            EndEpisode();
-        }
+        // Walls are solid now (see MoveAgent), so a touch is only counted for the stats: no penalty, no episode end
+        if(obj == "Glass" || obj == "Net" || obj == "Cage") _env.RecordCollision();
     }
 }

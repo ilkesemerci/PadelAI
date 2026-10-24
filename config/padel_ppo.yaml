@@ -2,15 +2,15 @@ behaviors:
   Agent001:                      # must match Behavior Name in Behavior Parameters
     trainer_type: ppo
     self_play:
-      save_steps: 4000           # snapshot the policy into the opponent pool every 4k steps
-      team_change: 20000         # switch which team is learning every 20k steps (~5 switches per run)
-      swap_steps: 2000           # swap in a new opponent snapshot every 2k steps
-      window: 10                 # pool = last 10 snapshots (~40k steps of history)
+      save_steps: 10000          # snapshot the policy into the opponent pool every 10k steps
+      team_change: 50000         # switch which team is learning every 50k steps (~6 switches per run)
+      swap_steps: 5000           # swap in a new opponent snapshot every 5k steps
+      window: 10                 # pool = last 10 snapshots (~100k steps of history)
       play_against_latest_model_ratio: 0.5
       initial_elo: 1200.0
     hyperparameters:
       batch_size: 1024
-      buffer_size: 4096          # ~24 policy updates over the run
+      buffer_size: 10240         # 9 courts x 4 agents fill this quickly; ~29 policy updates per run
       learning_rate: 3.0e-4
       beta: 5.0e-3               # entropy bonus (exploration)
       epsilon: 0.2               # PPO clip range
@@ -25,8 +25,8 @@ behaviors:
       extrinsic:
         gamma: 0.99
         strength: 1.0
-    max_steps: 100000
+    max_steps: 300000            # same for every step-by-step run, so runs are comparable
     time_horizon: 64
-    summary_freq: 2000           # TensorBoard / console summary every 2k steps
-    checkpoint_interval: 10000   # save a checkpoint (.onnx + .pt) every 10k steps
+    summary_freq: 5000           # TensorBoard / console summary every 5k steps (60 points per run)
+    checkpoint_interval: 30000   # save a checkpoint (.onnx + .pt) every 30k steps
     keep_checkpoints: 10         # keep all 10 checkpoints from the run
