@@ -10,8 +10,8 @@ public class PadelEnvironmentManager : MonoBehaviour
     [SerializeField] private BallPhysics _ball;
 
     [Header("Serve")]
-    [SerializeField] private float _serviceLineZ = 6.95f;   // service boxes run from the net to this line
-    [SerializeField] private float _serveTimeLimit = 5f;    // seconds the server has before it counts as a fault
+    [SerializeField] private float _serviceLineZ = 6.2f;   // service boxes run from the net to this line
+    [SerializeField] private float _serveTimeLimit = 7f;    // seconds the server has before it counts as a fault
 
     [Tooltip("Assign the 4 PadelPlayer agents in the inspector, or let the script find them.")]
     public List<PadelPlayer> players = new List<PadelPlayer>();
@@ -60,7 +60,6 @@ public class PadelEnvironmentManager : MonoBehaviour
         // The extra -1 makes stalling worse than any real serve attempt, so the server always tries.
         if (_ball.LastHitterTeam == null && (_serveTimer += Time.fixedDeltaTime) > _serveTimeLimit)
         {
-            Server.AddReward(-1f);
             ServeFault();
         }
     }
@@ -138,12 +137,19 @@ public class PadelEnvironmentManager : MonoBehaviour
 
         // Rotate the server: side changes every point, serving team every 2 points
         _pointNumber++;
-        Team serveTeam = _pointNumber / 2 % 2 == 0 ? Team.Home : Team.Away;
-        Server = players.Find(p => p.team == serveTeam && p.ZoneIsLeft == (_pointNumber % 2 == 0));
+
+        int N = _pointNumber - 1 ;
+
+        Team serveTeam = N / 2 % 2 == 0 ? Team.Home : Team.Away;
+
+        bool isPlayerTwoServing = N / 4 % 2 != 0;
+        bool serveFromLeft = _pointNumber % 2 == 0;
+
+        Server = players.Find(p => p.team == serveTeam && p.ZoneIsLeft == isPlayerTwoServing);
 
         // Hold the ball beside the server: waist high, a little towards the net
         Vector3 s = Server.ServeSpot;
-        _ball.PlaceAt(s + new Vector3(0f, -0.4f, -Mathf.Sign(s.z) * 0.6f));
+        _ball.PlaceAt(s + new Vector3(0f, 0.6f, -Mathf.Sign(s.z) * 0.6f));
         _serveTimer = 0f;
         _checkServe = true;
     }
