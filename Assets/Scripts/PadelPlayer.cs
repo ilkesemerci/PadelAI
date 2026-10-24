@@ -55,12 +55,17 @@ public class PadelPlayer : Agent
     private Vector3 _agentFourPosition = new Vector3(-2.5f,2.9f,-6f);
 
     private Rigidbody _rb;
-    private Rigidbody _ballRb;
     private Vector3 _initialPos;
-    private Vector3 _previousPos;
     private float _prevBallDist;
     private bool _waitingForLanding; // I hit the ball and haven't seen where it landed yet
     private bool _myZoneIsLeft;      // my half of our side: left (x < 0) or right (x > 0) of the centre line
+    private PadelEnvironmentManager _env;
+
+    public bool ZoneIsLeft => _myZoneIsLeft;
+    public Vector3 ServeSpot => new Vector3(_initialPos.x, _initialPos.y, Mathf.Sign(_initialPos.z) * 8f); // behind my service line
+    private bool IsServing => _env.Server == this && _ball.LastHitterTeam == null;
+    // My turn to hit: before the serve only the server; after that, the team that didn't hit last
+    private bool MyTurn => _ball.LastHitterTeam == null ? _env.Server == this : _ball.LastHitterTeam != team;
 
     private BehaviorParameters _behaviorParameters;
 
@@ -92,12 +97,11 @@ public class PadelPlayer : Agent
             if(_playerUICanvas != null) _playerUICanvas.transform.localRotation = Quaternion.Euler(90f,180f,0f);
         }
 
-        _previousPos = _initialPos;
         _myZoneIsLeft = _initialPos.x < 0;
+        _env = transform.root.GetComponentInChildren<PadelEnvironmentManager>();
 
         _rb = GetComponent<Rigidbody>();
         _ball.OnBallEvent += OnBallEvent;
-        _ballRb = _ball.GetComponent<Rigidbody>();
         // Configure the rb settings after
 
     }
@@ -132,7 +136,7 @@ public class PadelPlayer : Agent
 
     public override void OnEpisodeBegin()
     {
-        transform.localPosition = _initialPos;
+        transform.localPosition = _env.Server == this ? ServeSpot : _initialPos;
         _currentCharge = 0f;
         _isCharging = false;
 
@@ -156,6 +160,7 @@ public class PadelPlayer : Agent
         sensor.AddObservation(_currentCharge);                                   // charge (1)
         sensor.AddObservation(_targetCursor != null ? Mirror(_targetCursor.localPosition) : Vector3.zero); // aim (3)
         sensor.AddObservation(Mirror(_initialPos).x > 0 ? 1f : -1f);             // which half is mine (1)
+        sensor.AddObservation(IsServing ? 1f : 0f);                              // I have to serve now (1)
     }
 
     /// <summary>
@@ -208,8 +213,7 @@ public class PadelPlayer : Agent
             _isCharging = false;
         
             // Pseudo-code: Check if ball is close enough
-            // Only the team that didn't hit last may hit (no hitting your own team's shot again)
-            if (_ball.LastHitterTeam != team && Vector3.Distance(transform.localPosition, _ball.transform.localPosition) < 2f)//hitRadius value will be assigned
+            if (MyTurn && Vector3.Distance(transform.localPosition, _ball.transform.localPosition) < 2f)//hitRadius value will be assigned
             {
                 ExecuteShot(shotType, _currentCharge);
             }
@@ -232,9 +236,9 @@ public class PadelPlayer : Agent
             EndEpisode();
         }
 
-        // Reward closing the distance to the ball when it's mine: the other team hit it last and it's in my half
+        // Reward closing the distance to the ball when it's my turn and the ball is in my half
         float ballDist = Vector3.Distance(transform.localPosition, _ball.Position);
-        bool isMyBall = _ball.LastHitterTeam != team && (_ball.Position.x < 0) == _myZoneIsLeft;
+        bool isMyBall = MyTurn && (_ball.Position.x < 0) == _myZoneIsLeft;
         if (isMyBall) AddReward((_prevBallDist - ballDist) * 0.05f);
         _prevBallDist = ballDist;
 
@@ -299,7 +303,7 @@ public class PadelPlayer : Agent
         {
             powerMultiplier = 1.6f; 
             inaccuracyRadius = 2.5f; 
-            AddReward(0.1f);
+            AddReward(-0.01f);
             Debug.Log($"OVERCHARGED! Late Release (Type {shotType})!");
         }
         else
@@ -307,7 +311,7 @@ public class PadelPlayer : Agent
             float chargeRatio = chargeAmount / sweetSpotMin;
             powerMultiplier = Mathf.Max(0.4f, chargeRatio); 
             inaccuracyRadius = Mathf.Lerp(3.0f, 0.5f, chargeRatio); 
-            AddReward(0.1f);
+            AddReward(chargeRatio * 0.5f);
             Debug.Log($"UNDERCHARGED! Early Release (Type {shotType})!");
         }
 
@@ -320,7 +324,6 @@ public class PadelPlayer : Agent
                 _targetCursor.position.y,
                 _targetCursor.position.z + randomOffset.y
             );
-            Debug.Log($"Shot aimed at {finalTargetPosition} with power {powerMultiplier}");
 
             // determine arc height based on the shot type
             float arcHeight = 1.5f; // Shot Type = Normal
@@ -393,7 +396,7 @@ public class PadelPlayer : Agent
         _waitingForLanding = false;
         if (_ball.LastHitterTeam != team) return; // an opponent volleyed it first
         bool landedOnOtherSide = evt == BallEvent.FloorBounce && (team == Team.Home ? pos.z < 0 : pos.z > 0);
-        AddReward(landedOnOtherSide ? 1f : -0.5f);
+        AddReward(landedOnOtherSide ? 1.5f : -0.5f);
     }
 
     private void OnCollisionEnter(Collision other)
@@ -401,7 +404,6 @@ public class PadelPlayer : Agent
         var obj = other.gameObject.tag;
         if(obj == "Glass" || obj == "Net" || obj == "Cage")
         {
-            Debug.Log($"Collided with {obj}, punishing.");
             AddReward(-1f);
             EndEpisode();
         }
