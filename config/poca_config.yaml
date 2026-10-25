@@ -25,7 +25,7 @@ behaviors:
       extrinsic:
         gamma: 0.99
         strength: 1.0
-    max_steps: 3000000           # final run (~1.5 h at ~32k steps/min with 9 courts)
+    max_steps: 1000000           # final run (~1.5 h at ~32k steps/min with 9 courts)
     time_horizon: 64
     summary_freq: 20000          # TensorBoard / console summary every 20k steps (150 points per run)
     checkpoint_interval: 300000  # save a checkpoint (.onnx + .pt) every 300k steps

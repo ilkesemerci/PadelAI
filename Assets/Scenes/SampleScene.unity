@@ -1255,7 +1255,7 @@ PrefabInstance:
     - target: {fileID: 1293460587311081514, guid: e80b1bae2ac3fd54f99ec7f94f836f21, type: 3}
       propertyPath: m_Model
       value: 
-      objectReference: {fileID: 5022602860645237092, guid: 33ca00de65b7201439f13648f25295d9, type: 3}
+      objectReference: {fileID: 5022602860645237092, guid: 628b54b0e6d040944b3e83dcb4cf48d0, type: 3}
     - target: {fileID: 1293460587311081514, guid: e80b1bae2ac3fd54f99ec7f94f836f21, type: 3}
       propertyPath: m_BehaviorType
       value: 2
@@ -1263,7 +1263,7 @@ PrefabInstance:
     - target: {fileID: 2054741810763567996, guid: e80b1bae2ac3fd54f99ec7f94f836f21, type: 3}
       propertyPath: m_Model
       value: 
-      objectReference: {fileID: 5022602860645237092, guid: 33ca00de65b7201439f13648f25295d9, type: 3}
+      objectReference: {fileID: 5022602860645237092, guid: 628b54b0e6d040944b3e83dcb4cf48d0, type: 3}
     - target: {fileID: 2054741810763567996, guid: e80b1bae2ac3fd54f99ec7f94f836f21, type: 3}
       propertyPath: m_BehaviorType
       value: 2
@@ -1283,7 +1283,7 @@ PrefabInstance:
     - target: {fileID: 5291482165188505997, guid: e80b1bae2ac3fd54f99ec7f94f836f21, type: 3}
       propertyPath: m_Model
       value: 
-      objectReference: {fileID: 5022602860645237092, guid: 33ca00de65b7201439f13648f25295d9, type: 3}
+      objectReference: {fileID: 5022602860645237092, guid: 628b54b0e6d040944b3e83dcb4cf48d0, type: 3}
     - target: {fileID: 5291482165188505997, guid: e80b1bae2ac3fd54f99ec7f94f836f21, type: 3}
       propertyPath: m_BehaviorType
       value: 2
@@ -1291,7 +1291,7 @@ PrefabInstance:
     - target: {fileID: 6112317323873502725, guid: e80b1bae2ac3fd54f99ec7f94f836f21, type: 3}
       propertyPath: m_Model
       value: 
-      objectReference: {fileID: 5022602860645237092, guid: 33ca00de65b7201439f13648f25295d9, type: 3}
+      objectReference: {fileID: 5022602860645237092, guid: 628b54b0e6d040944b3e83dcb4cf48d0, type: 3}
     - target: {fileID: 6112317323873502725, guid: e80b1bae2ac3fd54f99ec7f94f836f21, type: 3}
       propertyPath: m_BehaviorType
       value: 2
