@@ -13,6 +13,14 @@ public class PadelEnvironmentManager : MonoBehaviour
     [SerializeField] private float _serviceLineZ = 6.2f;   // service boxes run from the net to this line
     [SerializeField] private float _serveTimeLimit = 7f;    // seconds the server has before it counts as a fault
 
+    [Header("Rewards")]
+    [SerializeField] private float _pointReward = 3f;       // the point result: bigger than any single shot (+0.5 touch +1.5 landing)
+    [Tooltip("Tick for MA-POCA (point result as team reward), untick for PPO (as each player's own reward). Never both.")]
+    [SerializeField] private bool _useGroupRewards = true;
+
+    [Header("Debug")]
+    [SerializeField] private bool _verboseLogs = true;      // untick for training: 9 courts flood the Console and slow it down
+
     [Tooltip("Assign the 4 PadelPlayer agents in the inspector, or let the script find them.")]
     public List<PadelPlayer> players = new List<PadelPlayer>();
 
@@ -23,6 +31,11 @@ public class PadelEnvironmentManager : MonoBehaviour
     private int _pointNumber;
     private float _serveTimer;
     private bool _checkServe;                               // the next ball event decides if the serve is in
+
+    // Per-point counters for the training stats (TensorBoard → "Padel" section)
+    private int _hitsThisPoint;
+    private int _collisionsThisPoint;
+    private float _pointTime;
 
     void Start()
     {
@@ -56,13 +69,37 @@ public class PadelEnvironmentManager : MonoBehaviour
 
     void FixedUpdate()
     {
-        // The ball is waiting for the serve: if the server takes too long, it's a fault.
-        // The extra -1 makes stalling worse than any real serve attempt, so the server always tries.
+        _pointTime += Time.fixedDeltaTime;
+
+        // The ball is waiting for the serve: if the server takes too long, it's a fault
         if (_ball.LastHitterTeam == null && (_serveTimer += Time.fixedDeltaTime) > _serveTimeLimit)
         {
-            ServeFault();
+            Stat("ServeInRate", 0f);
+            ServeFault(timeout: true);
         }
     }
+
+    // ---- Training stats and logging, used by the players too ----
+    private static void Stat(string name, float value) => Academy.Instance.StatsRecorder.Add("Padel/" + name, value);
+    public void RecordHit(PadelPlayer hitter, bool perfect)
+    {
+        _hitsThisPoint++;
+        Stat("PerfectShotRate", perfect ? 1f : 0f);
+
+        // A new shot: only bounces since the last hit count (fixes "double bounce" across a rally)
+        _homeBounces = 0;
+        _awayBounces = 0;
+
+        // A second hit before the serve bounced = the receivers volleyed the serve: not allowed, serving team wins
+        if (_checkServe && _hitsThisPoint > 1)
+        {
+            Log($"SERVE VOLLEYED by {hitter.name}");
+            hitter.AddReward(-1f); // like a serve fault: an illegal volley must cost more than letting the serve bounce
+            EndPoint(Server.team, "ServeVolley");
+        }
+    }
+    public void RecordCollision() => _collisionsThisPoint++;
+    public void Log(string message) { if (_verboseLogs) Debug.Log(message); }
 
     private void HandleBallEvent(BallEvent evt, Vector3 pos)
     {
@@ -76,8 +113,10 @@ public class PadelEnvironmentManager : MonoBehaviour
             bool inBox = evt == BallEvent.FloorBounce
                 && Mathf.Sign(pos.z) != Mathf.Sign(s.z) && Mathf.Abs(pos.z) < _serviceLineZ  // other side, before the service line
                 && Mathf.Sign(pos.x) != Mathf.Sign(s.x);                                     // diagonal half
+            Stat("ServeInRate", inBox ? 1f : 0f);
             if (!inBox) { ServeFault(); return; }
-            Debug.Log($"SERVE IN by {Server.name}");
+            Server.AddReward(1.5f); // same as a good landing, but only inside the service box
+            Log($"SERVE IN by {Server.name}");
         }
 
         // Check which side of the net the event happened on
@@ -89,39 +128,42 @@ public class PadelEnvironmentManager : MonoBehaviour
             else _awayBounces++;
 
             // Double Bounce = Point Loss
-            if (_homeBounces >= 2) EndPoint(Team.Away);
-            else if (_awayBounces >= 2) EndPoint(Team.Home);
+            if (_homeBounces >= 2) EndPoint(Team.Away, "DoubleBounce");
+            else if (_awayBounces >= 2) EndPoint(Team.Home, "DoubleBounce");
         }
         else if (evt == BallEvent.Out)
         {
             // If it goes out, the team that last hit it loses the point
-            if (_ball.LastHitterTeam == Team.Home) EndPoint(Team.Away);
-            else EndPoint(Team.Home);
+            if (_ball.LastHitterTeam == Team.Home) EndPoint(Team.Away, "Out");
+            else EndPoint(Team.Home, "Out");
         }
     }
 
-    private void ServeFault()
+    private void ServeFault(bool timeout = false)
     {
-        Debug.Log($"SERVE FAULT by {Server.name}");
+        Log($"SERVE {(timeout ? "TIMEOUT" : "FAULT")} by {Server.name}");
         Server.AddReward(-1f);
-        EndPoint(Server.team == Team.Home ? Team.Away : Team.Home);
+        EndPoint(Server.team == Team.Home ? Team.Away : Team.Home, timeout ? "Timeout" : "Fault");
     }
 
-    private void EndPoint(Team winningTeam)
+    private void EndPoint(Team winningTeam, string reason)
     {
-        // Every player gets the point result as its own reward (PPO ignores group rewards)
-        foreach (var p in players) p.AddReward(p.team == winningTeam ? 1f : -1f);
+        // Point stats: how it ended, how long it was, how many hits and wall/net collisions
+        foreach (var r in new[] { "Fault", "Timeout", "DoubleBounce", "Out", "ServeVolley" }) Stat("PointEnd/" + r, r == reason ? 1f : 0f);
+        Stat("HitsPerPoint", _hitsThisPoint);
+        Stat("PointLength", _pointTime);
+        Stat("CollisionsPerPoint", _collisionsThisPoint);
 
-        // Group rewards are kept for a possible switch to MA-POCA
-        if (winningTeam == Team.Home)
+        // The point result, given once: as a team reward for MA-POCA, or as each player's own reward for PPO
+        float home = winningTeam == Team.Home ? _pointReward : -_pointReward;
+        if (_useGroupRewards)
         {
-            _homeTeamGroup.AddGroupReward(1f);
-            _awayTeamGroup.AddGroupReward(-1f);
+            _homeTeamGroup.AddGroupReward(home);
+            _awayTeamGroup.AddGroupReward(-home);
         }
         else
         {
-            _homeTeamGroup.AddGroupReward(-1f);
-            _awayTeamGroup.AddGroupReward(1f);
+            foreach (var p in players) p.AddReward(p.team == Team.Home ? home : -home);
         }
 
         ResetCourt(); // pick the next server first, so the players' OnEpisodeBegin puts them in place
@@ -134,8 +176,12 @@ public class PadelEnvironmentManager : MonoBehaviour
     {
         _homeBounces = 0;
         _awayBounces = 0;
+        _hitsThisPoint = 0;
+        _collisionsThisPoint = 0;
+        _pointTime = 0f;
 
-        // Rotate the server: side changes every point, serving team every 2 points
+        // Rotate the server: serving team changes every 2 points, the serving player of that team every 4
+        // (each player serves from its own half, so the serving side changes with the player)
         _pointNumber++;
 
         int N = _pointNumber - 1 ;
@@ -143,7 +189,6 @@ public class PadelEnvironmentManager : MonoBehaviour
         Team serveTeam = N / 2 % 2 == 0 ? Team.Home : Team.Away;
 
         bool isPlayerTwoServing = N / 4 % 2 != 0;
-        bool serveFromLeft = _pointNumber % 2 == 0;
 
         Server = players.Find(p => p.team == serveTeam && p.ZoneIsLeft == isPlayerTwoServing);
 
