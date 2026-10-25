@@ -1,0 +1,111 @@
+{
+    "Agent001": {
+        "elo": 1251.8423148386275,
+        "checkpoints": [
+            {
+                "steps": 59978,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-59978.onnx",
+                "reward": 0.1608428452014923,
+                "creation_time": 1792927614.475261,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-59978.pt"
+                ]
+            },
+            {
+                "steps": 89995,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-89995.onnx",
+                "reward": 0.11163710727787658,
+                "creation_time": 1792927679.5090866,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-89995.pt"
+                ]
+            },
+            {
+                "steps": 119989,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-119989.onnx",
+                "reward": 0.24204144788824994,
+                "creation_time": 1792927740.1482267,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-119989.pt"
+                ]
+            },
+            {
+                "steps": 149982,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-149982.onnx",
+                "reward": -0.2468456688211925,
+                "creation_time": 1792927797.8993137,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-149982.pt"
+                ]
+            },
+            {
+                "steps": 179991,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-179991.onnx",
+                "reward": 0.2759959802908056,
+                "creation_time": 1792927854.1816237,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-179991.pt"
+                ]
+            },
+            {
+                "steps": 209970,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-209970.onnx",
+                "reward": 0.19189216215723062,
+                "creation_time": 1792927905.3503115,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-209970.pt"
+                ]
+            },
+            {
+                "steps": 239980,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-239980.onnx",
+                "reward": 0.003886789370041627,
+                "creation_time": 1792927961.565408,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-239980.pt"
+                ]
+            },
+            {
+                "steps": 269992,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-269992.onnx",
+                "reward": 0.1623951472213556,
+                "creation_time": 1792928016.0707972,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-269992.pt"
+                ]
+            },
+            {
+                "steps": 299998,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-299998.onnx",
+                "reward": 0.311617537932908,
+                "creation_time": 1792928069.7783954,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-299998.pt"
+                ]
+            },
+            {
+                "steps": 300040,
+                "file_path": "results\\step3_rules_poca\\Agent001\\Agent001-300040.onnx",
+                "reward": 0.3172559705376625,
+                "creation_time": 1792928069.9213426,
+                "auxillary_file_paths": [
+                    "results\\step3_rules_poca\\Agent001\\Agent001-300040.pt"
+                ]
+            }
+        ],
+        "final_checkpoint": {
+            "steps": 300040,
+            "file_path": "results\\step3_rules_poca\\Agent001.onnx",
+            "reward": 0.3172559705376625,
+            "creation_time": 1792928069.9213426,
+            "auxillary_file_paths": [
+                "results\\step3_rules_poca\\Agent001\\Agent001-300040.pt"
+            ]
+        }
+    },
+    "metadata": {
+        "stats_format_version": "0.3.0",
+        "mlagents_version": "1.1.0",
+        "torch_version": "2.2.1+cpu"
+    }
+}

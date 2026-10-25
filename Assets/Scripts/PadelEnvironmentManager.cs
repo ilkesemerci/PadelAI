@@ -13,6 +13,11 @@ public class PadelEnvironmentManager : MonoBehaviour
     [SerializeField] private float _serviceLineZ = 6.2f;   // service boxes run from the net to this line
     [SerializeField] private float _serveTimeLimit = 7f;    // seconds the server has before it counts as a fault
 
+    [Header("Rewards")]
+    [SerializeField] private float _pointReward = 3f;       // the point result: bigger than any single shot (+0.5 touch +1.5 landing)
+    [Tooltip("Tick for MA-POCA (point result as team reward), untick for PPO (as each player's own reward). Never both.")]
+    [SerializeField] private bool _useGroupRewards = true;
+
     [Header("Debug")]
     [SerializeField] private bool _verboseLogs = true;      // untick for training: 9 courts flood the Console and slow it down
 
@@ -76,7 +81,7 @@ public class PadelEnvironmentManager : MonoBehaviour
 
     // ---- Training stats and logging, used by the players too ----
     private static void Stat(string name, float value) => Academy.Instance.StatsRecorder.Add("Padel/" + name, value);
-    public void RecordHit(bool perfect)
+    public void RecordHit(PadelPlayer hitter, bool perfect)
     {
         _hitsThisPoint++;
         Stat("PerfectShotRate", perfect ? 1f : 0f);
@@ -88,7 +93,8 @@ public class PadelEnvironmentManager : MonoBehaviour
         // A second hit before the serve bounced = the receivers volleyed the serve: not allowed, serving team wins
         if (_checkServe && _hitsThisPoint > 1)
         {
-            Log($"SERVE VOLLEYED by the receivers of {Server.name}");
+            Log($"SERVE VOLLEYED by {hitter.name}");
+            hitter.AddReward(-1f); // like a serve fault: an illegal volley must cost more than letting the serve bounce
             EndPoint(Server.team, "ServeVolley");
         }
     }
@@ -148,19 +154,16 @@ public class PadelEnvironmentManager : MonoBehaviour
         Stat("PointLength", _pointTime);
         Stat("CollisionsPerPoint", _collisionsThisPoint);
 
-        // Every player gets the point result as its own reward (PPO ignores group rewards)
-        foreach (var p in players) p.AddReward(p.team == winningTeam ? 1f : -1f);
-
-        // Group rewards are kept for a possible switch to MA-POCA
-        if (winningTeam == Team.Home)
+        // The point result, given once: as a team reward for MA-POCA, or as each player's own reward for PPO
+        float home = winningTeam == Team.Home ? _pointReward : -_pointReward;
+        if (_useGroupRewards)
         {
-            _homeTeamGroup.AddGroupReward(1f);
-            _awayTeamGroup.AddGroupReward(-1f);
+            _homeTeamGroup.AddGroupReward(home);
+            _awayTeamGroup.AddGroupReward(-home);
         }
         else
         {
-            _homeTeamGroup.AddGroupReward(-1f);
-            _awayTeamGroup.AddGroupReward(1f);
+            foreach (var p in players) p.AddReward(p.team == Team.Home ? home : -home);
         }
 
         ResetCourt(); // pick the next server first, so the players' OnEpisodeBegin puts them in place
@@ -177,7 +180,8 @@ public class PadelEnvironmentManager : MonoBehaviour
         _collisionsThisPoint = 0;
         _pointTime = 0f;
 
-        // Rotate the server: side changes every point, serving team every 2 points
+        // Rotate the server: serving team changes every 2 points, the serving player of that team every 4
+        // (each player serves from its own half, so the serving side changes with the player)
         _pointNumber++;
 
         int N = _pointNumber - 1 ;
@@ -185,7 +189,6 @@ public class PadelEnvironmentManager : MonoBehaviour
         Team serveTeam = N / 2 % 2 == 0 ? Team.Home : Team.Away;
 
         bool isPlayerTwoServing = N / 4 % 2 != 0;
-        bool serveFromLeft = _pointNumber % 2 == 0;
 
         Server = players.Find(p => p.team == serveTeam && p.ZoneIsLeft == isPlayerTwoServing);
 

@@ -56,6 +56,7 @@ public class PadelPlayer : Agent
     private Rigidbody _rb;
     private Vector3 _initialPos;
     private float _prevBallDist;
+    private float _prevReadyDist;    // distance to my ready position (my starting spot) last step
     private bool _waitingForLanding; // I hit the ball and haven't seen where it landed yet
     private bool _myZoneIsLeft;      // my half of our side: left (x < 0) or right (x > 0) of the centre line
     private PadelEnvironmentManager _env;
@@ -130,8 +131,9 @@ public class PadelPlayer : Agent
             Vector3 movement = dirToGo.normalized * activeSpeed * Time.fixedDeltaTime;
             
             // Solid court: stay between the side walls, the back wall and the net, on my own side
-            // (kinematic bodies pass through colliders, so the walls are enforced here)
-            Vector3 next = transform.parent.InverseTransformPoint(_rb.position + movement);
+            // (kinematic bodies pass through colliders, so the walls are enforced here).
+            // transform.position, not _rb.position: after a reset teleport the Rigidbody only catches up at the next physics step
+            Vector3 next = transform.parent.InverseTransformPoint(transform.position + movement);
             float side = Mathf.Sign(_initialPos.z);                       // +1 Home side, -1 Away side
             next.x = Mathf.Clamp(next.x, -4.6f, 4.6f);
             next.z = side * Mathf.Clamp(next.z * side, 0.6f, 9.3f);
@@ -149,6 +151,7 @@ public class PadelPlayer : Agent
         if (_targetCursor != null) _targetCursor.localPosition = _currentAimPosition;
 
         _prevBallDist = Vector3.Distance(transform.localPosition, _ball.Position);
+        _prevReadyDist = Vector3.Distance(transform.localPosition, _initialPos);
         _waitingForLanding = false;
     }
 
@@ -164,6 +167,27 @@ public class PadelPlayer : Agent
         sensor.AddObservation(Mirror(_currentAimPosition));                      // my own aim target (3)
         sensor.AddObservation(Mirror(_initialPos).x > 0 ? 1f : -1f);             // which half is mine (1)
         sensor.AddObservation(IsServing ? 1f : 0f);                              // I have to serve now (1)
+
+        // The other three players relative to me: my partner first, then the opponents from my left to my right (3 x 2)
+        foreach (var p in _env.players.Where(p => p != this).OrderBy(p => p.team != team).ThenBy(p => Mirror(p.transform.localPosition).x))
+        {
+            Vector3 d = Mirror(p.transform.localPosition - transform.localPosition);
+            sensor.AddObservation(new Vector2(d.x, d.z));
+        }
+
+        // Where the ball will next touch the floor (ignoring walls and net), relative to me (2)
+        Vector3 land = Mirror(PredictLanding() - transform.localPosition);
+        sensor.AddObservation(new Vector2(land.x, land.z));
+    }
+
+    // Simple ballistic prediction of the ball's next floor contact
+    private Vector3 PredictLanding()
+    {
+        const float g = 9.81f;
+        Vector3 p = _ball.Position, v = _ball.Velocity;
+        float drop = Mathf.Max(0f, p.y - (_ball.FloorY + 0.1f));                 // height above floor contact (ball radius 0.1)
+        float t = (v.y + Mathf.Sqrt(v.y * v.y + 2f * g * drop)) / g;           // time until it reaches the floor
+        return p + new Vector3(v.x, 0f, v.z) * t;
     }
 
     /// <summary>
@@ -207,17 +231,16 @@ public class PadelPlayer : Agent
 
         MoveAgent(actions.DiscreteActions[0], actions.DiscreteActions[1], _walkSpeed);
 
-        if( transform.localPosition.y < -0.5f)
-        {
-            AddReward(-1f);
-            EndEpisode();
-        }
-
         // Reward closing the distance to the ball when it's my turn and the ball is in my half
         float ballDist = Vector3.Distance(transform.localPosition, _ball.Position);
         bool isMyBall = MyTurn && (_ball.Position.x < 0) == _myZoneIsLeft;
         if (isMyBall) AddReward((_prevBallDist - ballDist) * 0.05f);
         _prevBallDist = ballDist;
+
+        // Not my ball (partner's or opponents' turn): move back toward my ready position to cover my half
+        float readyDist = Vector3.Distance(transform.localPosition, _initialPos);
+        if (!isMyBall) AddReward((_prevReadyDist - readyDist) * 0.02f);
+        _prevReadyDist = readyDist;
 
         // Penalty for every step spent past the centre line (x = 0), in my partner's half
         if ((transform.localPosition.x < 0) != _myZoneIsLeft) AddReward(-0.005f);
@@ -318,7 +341,7 @@ public class PadelPlayer : Agent
             bool isServe = _ball.LastHitterTeam == null;      // before Launch: nobody has hit yet this point
             _ball.Launch(finalVelocity, team);
             _waitingForLanding = !isServe;                    // serves are judged by the manager (service box)
-            _env.RecordHit(perfect: inaccuracyRadius == 0f); // only perfect timing has zero scatter
+            _env.RecordHit(this, perfect: inaccuracyRadius == 0f); // only perfect timing has zero scatter
         }
 
         // TODO: Pass the powerMultiplier and inaccuracyRadius to the BallPhysics script!
