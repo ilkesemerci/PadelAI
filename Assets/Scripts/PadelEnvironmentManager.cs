@@ -10,8 +10,7 @@ public class PadelEnvironmentManager : MonoBehaviour
     [SerializeField] private BallPhysics _ball;
 
     [Header("Serve")]
-    [SerializeField] private float _serviceLineZ = 6.2f;   // service boxes run from the net to this line
-    [SerializeField] private float _serveTimeLimit = 7f;    // seconds the server has before it counts as a fault
+    [SerializeField] private float _serveTimeLimit = 7f;    // seconds the server has before it counts as a fault (court sizes: Court.cs)
 
     [Header("Rewards")]
     [SerializeField] private float _pointReward = 3f;       // the point result: bigger than any single shot (+0.5 touch +1.5 landing)
@@ -31,6 +30,7 @@ public class PadelEnvironmentManager : MonoBehaviour
     private int _pointNumber;
     private float _serveTimer;
     private bool _checkServe;                               // the next ball event decides if the serve is in
+    private int _serveAttempt;                              // 1 = first serve, 2 = second serve
 
     // Per-point counters for the training stats (TensorBoard → "Padel" section)
     private int _hitsThisPoint;
@@ -81,6 +81,7 @@ public class PadelEnvironmentManager : MonoBehaviour
 
     // ---- Training stats and logging, used by the players too ----
     private static void Stat(string name, float value) => Academy.Instance.StatsRecorder.Add("Padel/" + name, value);
+    private static Team Other(Team t) => t == Team.Home ? Team.Away : Team.Home;
     public void RecordHit(PadelPlayer hitter, bool perfect)
     {
         _hitsThisPoint++;
@@ -110,13 +111,30 @@ public class PadelEnvironmentManager : MonoBehaviour
         {
             _checkServe = false;
             Vector3 s = Server.ServeSpot;
+            const float ballRadius = 0.1f, lineHalfWidth = 0.025f;  // lines are 5 cm wide; a ball touching a line is in
             bool inBox = evt == BallEvent.FloorBounce
-                && Mathf.Sign(pos.z) != Mathf.Sign(s.z) && Mathf.Abs(pos.z) < _serviceLineZ  // other side, before the service line
-                && Mathf.Sign(pos.x) != Mathf.Sign(s.x);                                     // diagonal half
+                && Mathf.Sign(pos.z) != Mathf.Sign(s.z)                                         // other side of the net
+                && Mathf.Abs(pos.z) - ballRadius <= Court.ServiceLine + lineHalfWidth           // up to and including the service line
+                && pos.x * Mathf.Sign(s.x) <= ballRadius + lineHalfWidth;                       // diagonal half, centre line included
             Stat("ServeInRate", inBox ? 1f : 0f);
+            Stat(_serveAttempt == 1 ? "FirstServeIn" : "SecondServeIn", inBox ? 1f : 0f);
             if (!inBox) { ServeFault(); return; }
             Server.AddReward(1.5f); // same as a good landing, but only inside the service box
             Log($"SERVE IN by {Server.name}");
+        }
+
+        // After a shot the ball must bounce on the opponent's floor before touching their walls.
+        // Hitting the opponent's wall first = the hitter loses. Playing off your own wall stays legal.
+        if (evt == BallEvent.WallBounce)
+        {
+            Team hitter = _ball.LastHitterTeam.Value;
+            bool opponentsWall = hitter == Team.Home ? pos.z < 0f : pos.z > 0f;
+            int opponentBounces = hitter == Team.Home ? _awayBounces : _homeBounces;
+            if (opponentsWall && opponentBounces == 0)
+            {
+                EndPoint(Other(hitter), "WallFirst");
+                return;
+            }
         }
 
         // Check which side of the net the event happened on
@@ -133,23 +151,38 @@ public class PadelEnvironmentManager : MonoBehaviour
         }
         else if (evt == BallEvent.Out)
         {
-            // If it goes out, the team that last hit it loses the point
-            if (_ball.LastHitterTeam == Team.Home) EndPoint(Team.Away, "Out");
-            else EndPoint(Team.Home, "Out");
+            // Out AFTER bouncing on the opponent's floor = they couldn't return it: the hitter wins.
+            // Out WITHOUT that bounce = the hitter's mistake.
+            Team hitter = _ball.LastHitterTeam.Value;
+            int opponentBounces = hitter == Team.Home ? _awayBounces : _homeBounces;
+            if (opponentBounces > 0) EndPoint(hitter, "Winner");
+            else EndPoint(Other(hitter), "Out");
         }
     }
 
     private void ServeFault(bool timeout = false)
     {
-        Log($"SERVE {(timeout ? "TIMEOUT" : "FAULT")} by {Server.name}");
+        // A real fault on the first serve: small penalty, second serve, the point goes on.
+        // Running out of time is never given a second serve (it would only double the wasted time).
+        if (_serveAttempt == 1 && !timeout)
+        {
+            Log($"FIRST SERVE FAULT by {Server.name}");
+            Server.AddReward(-0.5f);
+            _serveAttempt = 2;
+            PlaceBallForServe();
+            Server.ReturnToServeSpot();     // after the ball, so the server's distance memory uses the new ball spot
+            return;
+        }
+
+        Log($"{(timeout ? "SERVE TIMEOUT" : "DOUBLE FAULT")} by {Server.name}");
         Server.AddReward(-1f);
-        EndPoint(Server.team == Team.Home ? Team.Away : Team.Home, timeout ? "Timeout" : "Fault");
+        EndPoint(Other(Server.team), timeout ? "Timeout" : "Fault");
     }
 
     private void EndPoint(Team winningTeam, string reason)
     {
         // Point stats: how it ended, how long it was, how many hits and wall/net collisions
-        foreach (var r in new[] { "Fault", "Timeout", "DoubleBounce", "Out", "ServeVolley" }) Stat("PointEnd/" + r, r == reason ? 1f : 0f);
+        foreach (var r in new[] { "Fault", "Timeout", "DoubleBounce", "Out", "ServeVolley", "WallFirst", "Winner" }) Stat("PointEnd/" + r, r == reason ? 1f : 0f);
         Stat("HitsPerPoint", _hitsThisPoint);
         Stat("PointLength", _pointTime);
         Stat("CollisionsPerPoint", _collisionsThisPoint);
@@ -192,11 +225,19 @@ public class PadelEnvironmentManager : MonoBehaviour
 
         Server = players.Find(p => p.team == serveTeam && p.ZoneIsLeft == isPlayerTwoServing);
 
-        // Hold the ball beside the server: waist high, a little towards the net
+        _serveAttempt = 1;
+        PlaceBallForServe();
+    }
+
+    // Ball beside the server's serve spot (waist high, a little towards the net); the serve check starts fresh
+    private void PlaceBallForServe()
+    {
         Vector3 s = Server.ServeSpot;
         _ball.PlaceAt(s + new Vector3(0f, 0.6f, -Mathf.Sign(s.z) * 0.6f));
         _serveTimer = 0f;
         _checkServe = true;
+        _hitsThisPoint = 0;              // the volley rule counts hits since the serve
+        _homeBounces = _awayBounces = 0;
     }
 
     // Helper methods to manage rewards for the whole team from other scripts

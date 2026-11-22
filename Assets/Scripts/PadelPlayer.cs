@@ -62,11 +62,13 @@ public class PadelPlayer : Agent
     private PadelEnvironmentManager _env;
 
     public bool ZoneIsLeft => _myZoneIsLeft;
-    public Vector3 ServeSpot => new Vector3(_initialPos.x, _initialPos.y, Mathf.Sign(_initialPos.z) * 8f); // behind my service line
+    public Vector3 ServeSpot => new Vector3(_initialPos.x, _initialPos.y, Mathf.Sign(_initialPos.z) * (Court.ServiceLine + 1f)); // 1 m behind my service line
     private bool IsServing => _env.Server == this && _ball.LastHitterTeam == null;
     // My turn to hit: before the serve only the server; after that, the team that didn't hit last
     private bool MyTurn => _ball.LastHitterTeam == null ? _env.Server == this : _ball.LastHitterTeam != team;
-    private bool CanHit => MyTurn && Vector3.Distance(transform.localPosition, _ball.Position) < 2f;
+    // The ball must have crossed to my side before I can hit it (no reaching over the net)
+    private bool BallOnMySide => Mathf.Sign(_ball.Position.z) == Mathf.Sign(_initialPos.z);
+    private bool CanHit => MyTurn && BallOnMySide && Vector3.Distance(transform.localPosition, _ball.Position) < 2f;
 
     private BehaviorParameters _behaviorParameters;
 
@@ -135,8 +137,15 @@ public class PadelPlayer : Agent
             // transform.position, not _rb.position: after a reset teleport the Rigidbody only catches up at the next physics step
             Vector3 next = transform.parent.InverseTransformPoint(transform.position + movement);
             float side = Mathf.Sign(_initialPos.z);                       // +1 Home side, -1 Away side
-            next.x = Mathf.Clamp(next.x, -4.6f, 4.6f);
-            next.z = side * Mathf.Clamp(next.z * side, 0.6f, 9.3f);
+            next.x = Mathf.Clamp(next.x, -(Court.HalfWidth - Court.PlayerMargin), Court.HalfWidth - Court.PlayerMargin);
+            next.z = side * Mathf.Clamp(next.z * side, Court.NetGap, Court.HalfLength - Court.PlayerMargin);
+
+            // Serving: stay behind the service line and in my own half until the serve is hit
+            if (IsServing)
+            {
+                next.z = side * Mathf.Max(next.z * side, Court.ServiceLine);
+                next.x = _myZoneIsLeft ? Mathf.Min(next.x, 0f) : Mathf.Max(next.x, 0f);
+            }
             _rb.MovePosition(transform.parent.TransformPoint(next));
         }
     }
@@ -153,6 +162,14 @@ public class PadelPlayer : Agent
         _prevBallDist = Vector3.Distance(transform.localPosition, _ball.Position);
         _prevReadyDist = Vector3.Distance(transform.localPosition, _initialPos);
         _waitingForLanding = false;
+    }
+
+    // Second serve: back to my serve spot. Reset the distance memories so the jump isn't rewarded or punished.
+    public void ReturnToServeSpot()
+    {
+        transform.localPosition = ServeSpot;
+        _prevBallDist = Vector3.Distance(transform.localPosition, _ball.Position);
+        _prevReadyDist = Vector3.Distance(transform.localPosition, _initialPos);
     }
 
     // Home is rotated 180°, so flip x/z for Home: both teams then see the court the same way
@@ -263,18 +280,18 @@ public class PadelPlayer : Agent
         
 
         // 2. Clamp X to the court's side walls (-5m to 5m)
-        _currentAimPosition.x = Mathf.Clamp(_currentAimPosition.x, -5f, 5f);
+        _currentAimPosition.x = Mathf.Clamp(_currentAimPosition.x, -(Court.HalfWidth - 0.3f), Court.HalfWidth - 0.3f);
 
         // 3. Clamp Z to the opponent's exact half of the court
         if (team == Team.Home) 
         {
             // Home team aims at Away side (0 to -9.87m, avoiding the net)
-            _currentAimPosition.z = Mathf.Clamp(_currentAimPosition.z, -9.87f, -0.5f); 
+            _currentAimPosition.z = Mathf.Clamp(_currentAimPosition.z, -(Court.HalfLength - 0.5f), -0.5f); // not into the back wall
         } 
         else 
         {
             // Away team aims at Home side (0 to 9.87m, avoiding the net)
-            _currentAimPosition.z = Mathf.Clamp(_currentAimPosition.z, 0.5f, 9.87f); 
+            _currentAimPosition.z = Mathf.Clamp(_currentAimPosition.z, 0.5f, Court.HalfLength - 0.5f); // not into the back wall
         }
 
         // 4. Show it on the cursor (display only: in the Training Scene several players share one cursor,
