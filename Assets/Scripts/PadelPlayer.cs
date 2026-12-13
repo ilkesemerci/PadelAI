@@ -294,6 +294,19 @@ public class PadelPlayer : Agent
             _currentAimPosition.z = Mathf.Clamp(_currentAimPosition.z, 0.5f, Court.HalfLength - 0.5f); // not into the back wall
         }
 
+        // 3b. While serving, keep the aim where a serve can land in the diagonal service box:
+        //     shallower than ~4.5 m a flat serve hits the net, deeper than ~6.9 m it lands past the service line,
+        //     and it has to be on the other half from the server (scatter needs a little margin from the centre line)
+        if (IsServing)
+        {
+            float depth = Mathf.Clamp(Mathf.Abs(_currentAimPosition.z), 4.6f, 6.6f);
+            _currentAimPosition.z = Mathf.Sign(_currentAimPosition.z) * depth;
+
+            _currentAimPosition.x = _initialPos.x > 0
+                ? Mathf.Clamp(_currentAimPosition.x, -(Court.HalfWidth - 0.3f), -0.4f)
+                : Mathf.Clamp(_currentAimPosition.x, 0.4f, Court.HalfWidth - 0.3f);
+        }
+
         // 4. Show it on the cursor (display only: in the Training Scene several players share one cursor,
         //    so the aim itself always comes from _currentAimPosition)
         if (_targetCursor != null) _targetCursor.localPosition = _currentAimPosition;
@@ -302,8 +315,8 @@ public class PadelPlayer : Agent
     // NEW: Shot Meter Logic
     private void ExecuteShot(int shotType, float chargeAmount)
     {
-        float sweetSpotMin = 0.48f;
-        float sweetSpotMax = 0.54f;
+        float sweetSpotMin = 0.40f; // was 48
+        float sweetSpotMax = 0.56f; // was 54
 
         float powerMultiplier;
         float inaccuracyRadius;
