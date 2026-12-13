@@ -118,7 +118,16 @@ public class PadelEnvironmentManager : MonoBehaviour
                 && pos.x * Mathf.Sign(s.x) <= ballRadius + lineHalfWidth;                       // diagonal half, centre line included
             Stat("ServeInRate", inBox ? 1f : 0f);
             Stat(_serveAttempt == 1 ? "FirstServeIn" : "SecondServeIn", inBox ? 1f : 0f);
-            if (!inBox) { ServeFault(); return; }
+            if (!inBox)
+            {
+                // Centre of the diagonal service box: the closer the first bounce, the smaller the penalty
+                float cx = -Mathf.Sign(s.x) * Court.HalfWidth * 0.5f;
+                float cz = -Mathf.Sign(s.z) * Court.ServiceLine * 0.5f;
+                float miss = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(cx, cz));
+                Server.AddReward(-0.5f * Mathf.Clamp01(miss / 6f));
+                ServeFault();
+                return;
+            }
             Server.AddReward(1.5f); // same as a good landing, but only inside the service box
             Log($"SERVE IN by {Server.name}");
         }
@@ -167,7 +176,7 @@ public class PadelEnvironmentManager : MonoBehaviour
         if (_serveAttempt == 1 && !timeout)
         {
             Log($"FIRST SERVE FAULT by {Server.name}");
-            Server.AddReward(-0.5f);
+            Server.AddReward(-0.2f);
             _serveAttempt = 2;
             PlaceBallForServe();
             Server.ReturnToServeSpot();     // after the ball, so the server's distance memory uses the new ball spot
@@ -175,7 +184,7 @@ public class PadelEnvironmentManager : MonoBehaviour
         }
 
         Log($"{(timeout ? "SERVE TIMEOUT" : "DOUBLE FAULT")} by {Server.name}");
-        Server.AddReward(-1f);
+        Server.AddReward(timeout ? -3f : -1f);
         EndPoint(Other(Server.team), timeout ? "Timeout" : "Fault");
     }
 

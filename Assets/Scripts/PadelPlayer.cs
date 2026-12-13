@@ -312,7 +312,7 @@ public class PadelPlayer : Agent
         {
             powerMultiplier = 1.0f;
             inaccuracyRadius = 0.0f;
-            AddReward(0.5f); // touching is cheap; landing it on the other side pays (OnBallEvent)
+            AddReward(0.1f); // touching is cheap; landing it on the other side pays (OnBallEvent)
             _env.Log($"PERFECT TIMING! Green Release (Type {shotType})!");
         }
         else if (chargeAmount > sweetSpotMax)
@@ -327,7 +327,7 @@ public class PadelPlayer : Agent
             float chargeRatio = chargeAmount / sweetSpotMin;
             powerMultiplier = Mathf.Max(0.4f, chargeRatio); 
             inaccuracyRadius = Mathf.Lerp(3.0f, 0.5f, chargeRatio); 
-            AddReward(chargeRatio * 0.5f);
+            AddReward(chargeRatio * 0.1f);
             _env.Log($"UNDERCHARGED! Early Release (Type {shotType})!");
         }
 
@@ -418,7 +418,7 @@ public class PadelPlayer : Agent
         _waitingForLanding = false;
         if (_ball.LastHitterTeam != team) return; // an opponent volleyed it first
         bool landedOnOtherSide = evt == BallEvent.FloorBounce && (team == Team.Home ? pos.z < 0 : pos.z > 0);
-        AddReward(landedOnOtherSide ? 1.5f : -0.5f);
+        AddReward(landedOnOtherSide ? 1.0f : -0.5f);
     }
 
     private void OnCollisionEnter(Collision other)
