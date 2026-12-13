@@ -6,12 +6,12 @@ public enum BallEvent{FloorBounce, WallBounce, NetHit, Out, Stopped}
 
 public class BallPhysics : MonoBehaviour
 {
-    [Header("Court (local space of the Training Environment)")]
-    [SerializeField] private float _floorY = 1.85f;     // height of the court floor
-    [SerializeField] private float _halfWidth = 5.2f;   // side walls at x = ±halfWidth
-    [SerializeField] private float _halfLength = 9.87f; // back walls at z = ±halfLength
-    [SerializeField] private float _wallTopY = 4.9f;    // above this height the ball leaves the court
-    [SerializeField] private float _netTopY = 2.75f;    // top of the net; the net is the plane z = 0
+    // Court sizes come from Court.cs, so the ball, the rules and the players use the same numbers
+    private float _floorY     => Court.FloorY;      // height of the court floor
+    private float _halfWidth  => Court.HalfWidth;   // side walls at x = ±halfWidth
+    private float _halfLength => Court.HalfLength;  // back walls at z = ±halfLength
+    private float _wallTopY   => Court.WallTopY;    // above this height the ball leaves the court
+    private float _netTopY    => Court.NetTopY;     // top of the net; the net is the plane z = 0
 
     [Header("Ball")]
     [SerializeField] private float _radius = 0.1f;
