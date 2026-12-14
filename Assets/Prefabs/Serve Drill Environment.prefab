@@ -94,7 +94,7 @@ MonoBehaviour:
   _missDistancePenalty: -0.5
   _secondServeChance: 0.5
   _flightTimeout: 4
-  _registerInGroup: 0
+  _registerInGroup: 1
   _logEvery: 1000
 --- !u!1 &7601778775185943403
 GameObject:
