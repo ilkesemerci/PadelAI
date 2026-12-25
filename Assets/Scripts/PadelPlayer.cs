@@ -59,7 +59,7 @@ public class PadelPlayer : Agent
     private float _prevReadyDist;    // distance to my ready position (my starting spot) last step
     private bool _waitingForLanding; // I hit the ball and haven't seen where it landed yet
     private bool _myZoneIsLeft;      // my half of our side: left (x < 0) or right (x > 0) of the centre line
-    private PadelEnvironmentManager _env;
+    private IPadelReferee _env; // WAS PADELENVIRONMENTMANAGER BEFORE
 
     public bool ZoneIsLeft => _myZoneIsLeft;
     public Vector3 ServeSpot => new Vector3(_initialPos.x, _initialPos.y, Mathf.Sign(_initialPos.z) * (Court.ServiceLine + 1f)); // 1 m behind my service line
@@ -101,7 +101,7 @@ public class PadelPlayer : Agent
         }
 
         _myZoneIsLeft = _initialPos.x < 0;
-        _env = transform.root.GetComponentInChildren<PadelEnvironmentManager>();
+        _env = transform.root.GetComponentInChildren<IPadelReferee>();
 
         _rb = GetComponent<Rigidbody>();
         _ball.OnBallEvent += OnBallEvent;
@@ -172,6 +172,16 @@ public class PadelPlayer : Agent
         _prevReadyDist = Vector3.Distance(transform.localPosition, _initialPos);
     }
 
+    // Drills: move my home spot (ready position and which half is mine) and put me there
+    public void SetHomeSpot(Vector3 localPosition)
+    {
+        _initialPos = localPosition;
+        _myZoneIsLeft = localPosition.x < 0;
+        transform.localPosition = localPosition;
+        _prevBallDist = Vector3.Distance(transform.localPosition, _ball.Position);
+        _prevReadyDist = 0f;
+    }
+
     // Home is rotated 180°, so flip x/z for Home: both teams then see the court the same way
     private Vector3 Mirror(Vector3 v) => team == Team.Home ? new Vector3(-v.x, v.y, -v.z) : v;
 
@@ -186,9 +196,9 @@ public class PadelPlayer : Agent
         sensor.AddObservation(IsServing ? 1f : 0f);                              // I have to serve now (1)
 
         // The other three players relative to me: my partner first, then the opponents from my left to my right (3 x 2)
-        foreach (var p in _env.players.Where(p => p != this).OrderBy(p => p.team != team).ThenBy(p => Mirror(p.transform.localPosition).x))
+        foreach (var p in _env.OthersOf(this).OrderBy(p => p.team != team).ThenBy(p => Mirror(p.localPosition).x))
         {
-            Vector3 d = Mirror(p.transform.localPosition - transform.localPosition);
+            Vector3 d = Mirror(p.localPosition - transform.localPosition);
             sensor.AddObservation(new Vector2(d.x, d.z));
         }
 
@@ -429,6 +439,7 @@ public class PadelPlayer : Agent
     {
         if (!_waitingForLanding || evt == BallEvent.WallBounce) return;
         _waitingForLanding = false;
+        if (_env.JudgesLandings) return;  // a drill referee judges the landing itself
         if (_ball.LastHitterTeam != team) return; // an opponent volleyed it first
         bool landedOnOtherSide = evt == BallEvent.FloorBounce && (team == Team.Home ? pos.z < 0 : pos.z > 0);
         AddReward(landedOnOtherSide ? 1.0f : -0.5f);

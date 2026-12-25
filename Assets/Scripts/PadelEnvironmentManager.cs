@@ -2,7 +2,7 @@ using UnityEngine;
 using Unity.MLAgents;
 using System.Collections.Generic;
 
-public class PadelEnvironmentManager : MonoBehaviour
+public class PadelEnvironmentManager : MonoBehaviour, IPadelReferee
 {
     private SimpleMultiAgentGroup _homeTeamGroup;
     private SimpleMultiAgentGroup _awayTeamGroup;
@@ -101,6 +101,14 @@ public class PadelEnvironmentManager : MonoBehaviour
     }
     public void RecordCollision() => _collisionsThisPoint++;
     public void Log(string message) { if (_verboseLogs) Debug.Log(message); }
+
+    // IPadelReferee: in the full game PadelPlayer judges its own landings, and the others are the real players
+    public bool JudgesLandings => false;
+    public IEnumerable<OtherPlayer> OthersOf(PadelPlayer me)
+    {
+        foreach (var p in players)
+            if (p != me) yield return new OtherPlayer(p.team, p.transform.localPosition);
+    }
 
     private void HandleBallEvent(BallEvent evt, Vector3 pos)
     {
