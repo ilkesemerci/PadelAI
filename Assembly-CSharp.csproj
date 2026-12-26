@@ -52,14 +52,18 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\Scripts\Court.cs" />
+    <Compile Include="Assets\Scripts\PositioningDrillManager.cs" />
     <Compile Include="Assets\Scripts\ServeDrillGridSpawner.cs" />
     <Compile Include="Assets\Scripts\Ball Movement.cs" />
     <Compile Include="Assets\Scripts\ServeDrillAgent.cs" />
     <Compile Include="Assets\Scripts\IPadelReferee.cs" />
     <Compile Include="Assets\Scripts\PadelPlayer.cs" />
+    <Compile Include="Assets\Scripts\BallPredictor.cs" />
     <Compile Include="Assets\Scripts\ReturnDrillManager.cs" />
     <Compile Include="Assets\Scripts\ShotModel.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\Readme.cs" />
+    <Compile Include="Assets\Scripts\PositioningAgent.cs" />
+    <Compile Include="Assets\Scripts\PlayerModel.cs" />
     <Compile Include="Assets\Scripts\PadelEnvironmentManager.cs" />
     <Compile Include="Assets\Scripts\BallPhysics.cs" />
   </ItemGroup>
