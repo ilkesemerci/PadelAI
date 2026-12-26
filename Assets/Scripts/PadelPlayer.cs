@@ -68,7 +68,7 @@ public class PadelPlayer : Agent
     private bool MyTurn => _ball.LastHitterTeam == null ? _env.Server == this : _ball.LastHitterTeam != team;
     // The ball must have crossed to my side before I can hit it (no reaching over the net)
     private bool BallOnMySide => Mathf.Sign(_ball.Position.z) == Mathf.Sign(_initialPos.z);
-    private bool CanHit => MyTurn && BallOnMySide && Vector3.Distance(transform.localPosition, _ball.Position) < 2f;
+    private bool CanHit => MyTurn && BallOnMySide && Vector3.Distance(transform.localPosition, _ball.Position) < PlayerModel.HitReach;
 
     private BehaviorParameters _behaviorParameters;
 
@@ -256,7 +256,7 @@ public class PadelPlayer : Agent
 
         if (swing && CanHit) ExecuteShot(shotType, charge);
 
-        MoveAgent(actions.DiscreteActions[0], actions.DiscreteActions[1], _walkSpeed);
+        MoveAgent(actions.DiscreteActions[0], actions.DiscreteActions[1], PlayerModel.WalkSpeed);
 
         // Reward closing the distance to the ball when it's my turn and the ball is in my half
         float ballDist = Vector3.Distance(transform.localPosition, _ball.Position);

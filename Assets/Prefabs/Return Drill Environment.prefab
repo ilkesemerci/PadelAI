@@ -456,7 +456,7 @@ MonoBehaviour:
   _contactFailPenalty: -0.5
   _noContactPenalty: -1
   _pointTimeLimit: 8
-  _registerInGroup: 1
+  _registerInGroup: 0
   _verboseLogs: 0
   _logEvery: 1000
 --- !u!1 &7774188705017868767
@@ -1029,14 +1029,18 @@ PrefabInstance:
     - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: m_Model
       value: 
-      objectReference: {fileID: 5022602860645237092, guid: 575541d75d22cce4ca52a3e372ef8cdb, type: 3}
+      objectReference: {fileID: 5022602860645237092, guid: 084919ffc1a3f6143aa0db8d1cb38a84, type: 3}
     - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: m_BehaviorName
       value: ReturnSkill
       objectReference: {fileID: 0}
     - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: m_BehaviorType
-      value: 0
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 1322008755632076023, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
+      propertyPath: m_DeterministicInference
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3924940085894221998, guid: 389f79c59dd85014f8803a7251eb7ecb, type: 3}
       propertyPath: _net
