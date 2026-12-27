@@ -29,3 +29,5 @@ behaviors:
     summary_freq: 10000          # TensorBoard / console summary every 10k steps (100 points per run)
     checkpoint_interval: 100000  # save a checkpoint (.onnx + .pt) every 100k steps
     keep_checkpoints: 10         # keep all 10 checkpoints from the run
+environment_parameters:
+  use_group_rewards: 0.0       # point result as each player's own reward (read by PadelEnvironmentManager)
