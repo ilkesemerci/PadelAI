@@ -457,7 +457,7 @@ MonoBehaviour:
   _ball: {fileID: 1419005455632720538}
   _serviceLineZ: 6.95
   _serveTimeLimit: 5
-  _verboseLogs: 1
+  _verboseLogs: 0
   players: []
 --- !u!1 &7601778775185943403
 GameObject:

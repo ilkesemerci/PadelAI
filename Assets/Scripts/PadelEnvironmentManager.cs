@@ -14,7 +14,8 @@ public class PadelEnvironmentManager : MonoBehaviour, IPadelReferee
 
     [Header("Rewards")]
     [SerializeField] private float _pointReward = 3f;       // the point result: bigger than any single shot (+0.5 touch +1.5 landing)
-    [Tooltip("Tick for MA-POCA (point result as team reward), untick for PPO (as each player's own reward). Never both.")]
+    [Tooltip("Tick for MA-POCA (point result as team reward), untick for PPO/SAC (as each player's own reward). Never both. " +
+             "During training, use_group_rewards in the config yaml overrides this.")]
     [SerializeField] private bool _useGroupRewards = true;
 
     [Header("Debug")]
@@ -206,7 +207,8 @@ public class PadelEnvironmentManager : MonoBehaviour, IPadelReferee
 
         // The point result, given once: as a team reward for MA-POCA, or as each player's own reward for PPO
         float home = winningTeam == Team.Home ? _pointReward : -_pointReward;
-        if (_useGroupRewards)
+        bool useGroupRewards = Academy.Instance.EnvironmentParameters.GetWithDefault("use_group_rewards", _useGroupRewards ? 1f : 0f) > 0.5f;
+        if (useGroupRewards)
         {
             _homeTeamGroup.AddGroupReward(home);
             _awayTeamGroup.AddGroupReward(-home);
