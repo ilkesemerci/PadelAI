@@ -1,0 +1,60 @@
+{
+    "use_group_rewards": {
+        "lesson_num": 0
+    },
+    "Agent001": {
+        "checkpoints": [
+            {
+                "steps": 299974,
+                "file_path": "results\\match_poca_01\\Agent001\\Agent001-299974.onnx",
+                "reward": 0.451984540022697,
+                "creation_time": 1798216731.9104795,
+                "auxillary_file_paths": [
+                    "results\\match_poca_01\\Agent001\\Agent001-299974.pt"
+                ]
+            },
+            {
+                "steps": 599978,
+                "file_path": "results\\match_poca_01\\Agent001\\Agent001-599978.onnx",
+                "reward": 0.6492589306387041,
+                "creation_time": 1798217155.087029,
+                "auxillary_file_paths": [
+                    "results\\match_poca_01\\Agent001\\Agent001-599978.pt"
+                ]
+            },
+            {
+                "steps": 899974,
+                "file_path": "results\\match_poca_01\\Agent001\\Agent001-899974.onnx",
+                "reward": 1.0565904140852496,
+                "creation_time": 1798217556.7625778,
+                "auxillary_file_paths": [
+                    "results\\match_poca_01\\Agent001\\Agent001-899974.pt"
+                ]
+            },
+            {
+                "steps": 1000020,
+                "file_path": "results\\match_poca_01\\Agent001\\Agent001-1000020.onnx",
+                "reward": 0.9322405104138005,
+                "creation_time": 1798217694.6150076,
+                "auxillary_file_paths": [
+                    "results\\match_poca_01\\Agent001\\Agent001-1000020.pt"
+                ]
+            }
+        ],
+        "elo": 1362.6936996585887,
+        "final_checkpoint": {
+            "steps": 1000020,
+            "file_path": "results\\match_poca_01\\Agent001.onnx",
+            "reward": 0.9322405104138005,
+            "creation_time": 1798217694.6150076,
+            "auxillary_file_paths": [
+                "results\\match_poca_01\\Agent001\\Agent001-1000020.pt"
+            ]
+        }
+    },
+    "metadata": {
+        "stats_format_version": "0.3.0",
+        "mlagents_version": "1.1.0",
+        "torch_version": "2.2.1+cpu"
+    }
+}
